@@ -1,17 +1,24 @@
 package com.custom.dynamicisland
 
-import android.animation.ObjectAnimator
 import android.animation.ValueAnimator
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.ColorFilter
 import android.graphics.Outline
+import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.PixelFormat
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.os.BatteryManager
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -24,7 +31,6 @@ import android.view.ViewGroup
 import android.view.ViewOutlineProvider
 import android.view.WindowManager
 import android.view.animation.DecelerateInterpolator
-import android.view.animation.LinearInterpolator
 import android.view.animation.OvershootInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -42,6 +48,7 @@ class OverlayService : Service(), IslandBus.Listener {
 
     private lateinit var capsuleContainer: LinearLayout
     private lateinit var layoutCompact: LinearLayout
+    private lateinit var layoutCharging: LinearLayout
     private lateinit var layoutExpanded: LinearLayout
     private lateinit var layoutMediaControls: LinearLayout
     private lateinit var layoutNotifActions: LinearLayout
@@ -53,6 +60,12 @@ class OverlayService : Service(), IslandBus.Listener {
     private lateinit var ivAppBadge: ImageView
     private lateinit var viewCompactVinylHole: View
     private lateinit var viewExpandedVinylHole: View
+
+    private lateinit var ivChargingBolt: ImageView
+    private lateinit var tvChargingLabel: TextView
+    private lateinit var tvChargingPercent: TextView
+    private lateinit var viewBatteryTrack: FrameLayout
+    private lateinit var viewBatteryFill: View
 
     private lateinit var tvExpandedHeader: TextView
     private lateinit var tvExpandedTitle: TextView
@@ -68,9 +81,12 @@ class OverlayService : Service(), IslandBus.Listener {
     private var isExpanded = false
     private var activeNotifIntent: PendingIntent? = null
     private var showingNotifPopup = false
+    private var showingChargingPopup = false
     private var widthAnimator: ValueAnimator? = null
-    private var compactVinylAnim: ObjectAnimator? = null
-    private var expandedVinylAnim: ObjectAnimator? = null
+
+    private var hasInitializedBattery = false
+    private var wasCharging = false
+    private var notifiedFullCharge = false
 
     private val autoCollapseRunnable = Runnable {
         showingNotifPopup = false
@@ -78,10 +94,14 @@ class OverlayService : Service(), IslandBus.Listener {
         collapseCapsule()
     }
 
+    private val autoHideChargingRunnable = Runnable {
+        hideChargingPopup()
+    }
+
     private val eqRunnable = object : Runnable {
         override fun run() {
             val media = IslandBus.currentMedia
-            if (media != null && media.isPlaying && !isExpanded) {
+            if (media != null && media.isPlaying && !isExpanded && !showingChargingPopup) {
                 eqBar1.animate().scaleY(Random.nextFloat() * 0.75f + 0.25f).setDuration(150).start()
                 eqBar2.animate().scaleY(Random.nextFloat() * 0.85f + 0.15f).setDuration(150).start()
                 eqBar3.animate().scaleY(Random.nextFloat() * 0.75f + 0.25f).setDuration(150).start()
@@ -94,6 +114,59 @@ class OverlayService : Service(), IslandBus.Listener {
         }
     }
 
+    private val vinylRunnable = object : Runnable {
+        override fun run() {
+            val media = IslandBus.currentMedia
+            if (media != null && media.isPlaying && !showingNotifPopup && !showingChargingPopup) {
+                if (!isExpanded) {
+                    ivCompactLeft.rotation = (ivCompactLeft.rotation + 1.8f) % 360f
+                } else {
+                    ivExpandedIcon.rotation = (ivExpandedIcon.rotation + 1.5f) % 360f
+                }
+                handler.postDelayed(this, 32L)
+            }
+        }
+    }
+
+    private val batteryReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action != Intent.ACTION_BATTERY_CHANGED) return
+
+            val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
+            val isCharging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
+                status == BatteryManager.BATTERY_STATUS_FULL
+            val plugged = intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0)
+            val rawLevel = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+            val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1)
+            val level = if (rawLevel >= 0) ((rawLevel * 100) / scale).coerceIn(0, 100) else 0
+
+            if (!hasInitializedBattery) {
+                hasInitializedBattery = true
+                wasCharging = isCharging
+                notifiedFullCharge = isCharging && level >= 100
+                return
+            }
+
+            if (isCharging && !wasCharging) {
+                notifiedFullCharge = level >= 100
+                val isFast = plugged == BatteryManager.BATTERY_PLUGGED_AC
+                showChargingPopup(level, isFast, level >= 100)
+            } else if (isCharging && level >= 100 && !notifiedFullCharge) {
+                notifiedFullCharge = true
+                showChargingPopup(100, isFast = false, isFull = true)
+            } else if (!isCharging && wasCharging) {
+                notifiedFullCharge = false
+                if (showingChargingPopup) {
+                    hideChargingPopup()
+                }
+            } else if (showingChargingPopup && isCharging) {
+                updateChargingViews(level, plugged == BatteryManager.BATTERY_PLUGGED_AC, level >= 100)
+            }
+
+            wasCharging = isCharging
+        }
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
@@ -101,6 +174,8 @@ class OverlayService : Service(), IslandBus.Listener {
         startForegroundNotification()
         setupOverlayView()
         IslandBus.listener = this
+        IslandNotificationService.instance?.refreshActiveSessions()
+        registerReceiver(batteryReceiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         IslandBus.currentMedia?.let { onMediaUpdated(it) }
     }
 
@@ -108,10 +183,14 @@ class OverlayService : Service(), IslandBus.Listener {
         super.onDestroy()
         IslandBus.listener = null
         handler.removeCallbacks(autoCollapseRunnable)
+        handler.removeCallbacks(autoHideChargingRunnable)
         handler.removeCallbacks(eqRunnable)
+        handler.removeCallbacks(vinylRunnable)
         widthAnimator?.cancel()
-        compactVinylAnim?.cancel()
-        expandedVinylAnim?.cancel()
+        try {
+            unregisterReceiver(batteryReceiver)
+        } catch (_: Exception) {
+        }
         if (::rootView.isInitialized && rootView.isAttachedToWindow) {
             try {
                 windowManager.removeView(rootView)
@@ -144,6 +223,7 @@ class OverlayService : Service(), IslandBus.Listener {
 
         capsuleContainer = rootView.findViewById(R.id.capsuleContainer)
         layoutCompact = rootView.findViewById(R.id.layoutCompact)
+        layoutCharging = rootView.findViewById(R.id.layoutCharging)
         layoutExpanded = rootView.findViewById(R.id.layoutExpanded)
         layoutMediaControls = rootView.findViewById(R.id.layoutMediaControls)
         layoutNotifActions = rootView.findViewById(R.id.layoutNotifActions)
@@ -155,6 +235,12 @@ class OverlayService : Service(), IslandBus.Listener {
         ivAppBadge = rootView.findViewById(R.id.ivAppBadge)
         viewCompactVinylHole = rootView.findViewById(R.id.viewCompactVinylHole)
         viewExpandedVinylHole = rootView.findViewById(R.id.viewExpandedVinylHole)
+
+        ivChargingBolt = rootView.findViewById(R.id.ivChargingBolt)
+        tvChargingLabel = rootView.findViewById(R.id.tvChargingLabel)
+        tvChargingPercent = rootView.findViewById(R.id.tvChargingPercent)
+        viewBatteryTrack = rootView.findViewById(R.id.viewBatteryTrack)
+        viewBatteryFill = rootView.findViewById(R.id.viewBatteryFill)
 
         tvExpandedHeader = rootView.findViewById(R.id.tvExpandedHeader)
         tvExpandedTitle = rootView.findViewById(R.id.tvExpandedTitle)
@@ -171,10 +257,12 @@ class OverlayService : Service(), IslandBus.Listener {
         val btnPrev: ImageView = rootView.findViewById(R.id.btnPrev)
         val btnNext: ImageView = rootView.findViewById(R.id.btnNext)
 
-        // Potong ikon menjadi lingkaran penuh & siapkan lubang tengah vinyl
+        // Potong ikon menjadi lingkaran penuh & aktifkan hardware layer agar rotasi vinyl halus
         applyCircleCrop(ivCompactLeft)
         applyCircleCrop(ivExpandedIcon)
         applyCircleCrop(ivAppBadge)
+        ivCompactLeft.setLayerType(View.LAYER_TYPE_HARDWARE, null)
+        ivExpandedIcon.setLayerType(View.LAYER_TYPE_HARDWARE, null)
 
         ivAppBadge.background = GradientDrawable().apply {
             shape = GradientDrawable.OVAL
@@ -183,15 +271,31 @@ class OverlayService : Service(), IslandBus.Listener {
         viewCompactVinylHole.background = createVinylHoleDrawable(1)
         viewExpandedVinylHole.background = createVinylHoleDrawable(2)
 
+        // Gaya indikator charging
+        ivChargingBolt.setImageDrawable(createBoltDrawable())
+        viewBatteryTrack.background = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dpToPx(3).toFloat()
+            setColor(Color.parseColor("#2C2C2E"))
+            setStroke(1, Color.parseColor("#48484A"))
+        }
+        viewBatteryFill.background = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dpToPx(2).toFloat()
+            setColor(Color.parseColor("#30D158"))
+        }
+
         // Gaya tombol pill iOS
         btnOpenNotif.background = createPillDrawable("#262629", "#3A3A3C")
         btnClose.background = createPillDrawable("#1A1A1C", "#2C2C2E")
 
-        setCapsuleAccentBorder(null)
+        applyNeutralCapsuleBackground()
         attachToWindow()
 
         val openAction = View.OnClickListener {
-            if (!isExpanded) {
+            if (showingChargingPopup) {
+                hideChargingPopup()
+            } else if (!isExpanded) {
                 expandCapsule()
             } else {
                 if (showingNotifPopup) {
@@ -252,53 +356,104 @@ class OverlayService : Service(), IslandBus.Listener {
         }
     }
 
-    private fun setCapsuleAccentBorder(accentHex: String?) {
-        val strokeColor = if (accentHex != null) {
-            Color.parseColor(accentHex)
-        } else {
-            Color.parseColor("#242426")
+    private fun createBoltDrawable(): Drawable {
+        return object : Drawable() {
+            private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.parseColor("#30D158")
+                style = Paint.Style.FILL
+            }
+            private val path = Path()
+
+            override fun draw(canvas: Canvas) {
+                val w = bounds.width().toFloat()
+                val h = bounds.height().toFloat()
+                path.reset()
+                path.moveTo(w * 0.58f, h * 0.05f)
+                path.lineTo(w * 0.18f, h * 0.55f)
+                path.lineTo(w * 0.48f, h * 0.55f)
+                path.lineTo(w * 0.38f, h * 0.95f)
+                path.lineTo(w * 0.82f, h * 0.43f)
+                path.lineTo(w * 0.52f, h * 0.43f)
+                path.close()
+                canvas.drawPath(path, paint)
+            }
+
+            override fun setAlpha(alpha: Int) {
+                paint.alpha = alpha
+            }
+
+            override fun setColorFilter(colorFilter: ColorFilter?) {
+                paint.colorFilter = colorFilter
+            }
+
+            @Suppress("DEPRECATION")
+            override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
         }
+    }
+
+    private fun applyNeutralCapsuleBackground() {
         capsuleContainer.background = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = dpToPx(34).toFloat()
             setColor(Color.BLACK)
-            setStroke(dpToPx(1), strokeColor)
+            setStroke(dpToPx(1), Color.parseColor("#242426"))
         }
     }
 
-    private fun updateVinylSpin(isPlaying: Boolean) {
-        if (isPlaying && !showingNotifPopup) {
-            if (!isExpanded) {
-                expandedVinylAnim?.cancel()
-                if (compactVinylAnim == null || compactVinylAnim?.isRunning != true) {
-                    val startAngle = ivCompactLeft.rotation % 360f
-                    compactVinylAnim = ObjectAnimator.ofFloat(
-                        ivCompactLeft, View.ROTATION, startAngle, startAngle + 360f
-                    ).apply {
-                        duration = 7500L
-                        interpolator = LinearInterpolator()
-                        repeatCount = ValueAnimator.INFINITE
-                        start()
-                    }
-                }
-            } else {
-                compactVinylAnim?.cancel()
-                if (expandedVinylAnim == null || expandedVinylAnim?.isRunning != true) {
-                    val startAngle = ivExpandedIcon.rotation % 360f
-                    expandedVinylAnim = ObjectAnimator.ofFloat(
-                        ivExpandedIcon, View.ROTATION, startAngle, startAngle + 360f
-                    ).apply {
-                        duration = 8500L
-                        interpolator = LinearInterpolator()
-                        repeatCount = ValueAnimator.INFINITE
-                        start()
-                    }
-                }
-            }
-        } else {
-            compactVinylAnim?.cancel()
-            expandedVinylAnim?.cancel()
+    private fun syncVinylSpin(isPlaying: Boolean) {
+        handler.removeCallbacks(vinylRunnable)
+        if (isPlaying && !showingNotifPopup && !showingChargingPopup) {
+            handler.post(vinylRunnable)
         }
+    }
+
+    private fun showChargingPopup(level: Int, isFast: Boolean, isFull: Boolean) {
+        handler.removeCallbacks(autoHideChargingRunnable)
+        handler.removeCallbacks(autoCollapseRunnable)
+        handler.removeCallbacks(eqRunnable)
+        handler.removeCallbacks(vinylRunnable)
+
+        showingChargingPopup = true
+        showingNotifPopup = false
+        isExpanded = false
+
+        updateChargingViews(level, isFast, isFull)
+
+        layoutCompact.visibility = View.GONE
+        layoutExpanded.visibility = View.GONE
+        layoutCharging.visibility = View.VISIBLE
+        layoutCharging.alpha = 0f
+        layoutCharging.animate().alpha(1f).setDuration(200L).start()
+
+        capsuleContainer.layoutParams.height = dpToPx(32)
+        animateCapsuleWidth(dpToPx(264), bounce = true)
+
+        handler.postDelayed(autoHideChargingRunnable, 3600L)
+    }
+
+    private fun updateChargingViews(level: Int, isFast: Boolean, isFull: Boolean) {
+        tvChargingLabel.text = when {
+            isFull -> "Daya Penuh"
+            isFast -> "Fast Charging"
+            else -> "Mengisi Daya"
+        }
+        tvChargingPercent.text = "$level%"
+
+        val maxFillPx = dpToPx(21)
+        val fillPx = ((maxFillPx * level) / 100f).toInt().coerceAtLeast(dpToPx(3))
+        viewBatteryFill.layoutParams.width = fillPx
+        viewBatteryFill.requestLayout()
+    }
+
+    private fun hideChargingPopup() {
+        handler.removeCallbacks(autoHideChargingRunnable)
+        if (!showingChargingPopup) return
+
+        showingChargingPopup = false
+        layoutCharging.visibility = View.GONE
+        layoutCompact.visibility = View.VISIBLE
+        capsuleContainer.layoutParams.height = dpToPx(30)
+        updateCompactState(animate = true)
     }
 
     private fun attachToWindow() {
@@ -363,7 +518,7 @@ class OverlayService : Service(), IslandBus.Listener {
 
         params.y = posY
         params.x = posX
-        if (!isExpanded) {
+        if (!isExpanded && !showingChargingPopup) {
             updateCompactState(animate = false)
         }
         if (rootView.isAttachedToWindow) {
@@ -376,12 +531,15 @@ class OverlayService : Service(), IslandBus.Listener {
         if (!showingNotifPopup && media == null) return
 
         isExpanded = true
+        showingChargingPopup = false
+        handler.removeCallbacks(autoHideChargingRunnable)
         handler.removeCallbacks(eqRunnable)
 
         val screenWidth = resources.displayMetrics.widthPixels
         val targetW = (screenWidth * 0.92).toInt()
 
         layoutCompact.visibility = View.GONE
+        layoutCharging.visibility = View.GONE
         layoutExpanded.visibility = View.VISIBLE
         layoutExpanded.alpha = 0f
         layoutExpanded.animate().alpha(1f).setDuration(220L).start()
@@ -390,7 +548,6 @@ class OverlayService : Service(), IslandBus.Listener {
         animateCapsuleWidth(targetW, bounce = true)
 
         if (!showingNotifPopup && media != null) {
-            setCapsuleAccentBorder(null)
             ivExpandedIcon.rotation = ivCompactLeft.rotation
             if (media.albumArt != null) {
                 ivExpandedIcon.setImageBitmap(media.albumArt)
@@ -416,20 +573,25 @@ class OverlayService : Service(), IslandBus.Listener {
             } else {
                 progressMedia.visibility = View.GONE
             }
-            updateVinylSpin(media.isPlaying)
+            syncVinylSpin(media.isPlaying)
         }
     }
 
     private fun collapseCapsule() {
+        if (isExpanded && !showingNotifPopup) {
+            ivCompactLeft.rotation = ivExpandedIcon.rotation
+        }
         isExpanded = false
-        setCapsuleAccentBorder(null)
         layoutExpanded.visibility = View.GONE
+        layoutCharging.visibility = View.GONE
         layoutCompact.visibility = View.VISIBLE
         capsuleContainer.layoutParams.height = dpToPx(30)
         updateCompactState(animate = true)
     }
 
     private fun updateCompactState(animate: Boolean) {
+        if (showingChargingPopup) return
+
         val prefs = getSharedPreferences("island_prefs", Context.MODE_PRIVATE)
         val activeWidthDp = prefs.getInt("width_dp", 146)
         val media = IslandBus.currentMedia
@@ -453,7 +615,7 @@ class OverlayService : Service(), IslandBus.Listener {
             if (media != null && media.isPlaying && !showingNotifPopup) {
                 handler.post(eqRunnable)
             }
-            updateVinylSpin(media?.isPlaying == true && !showingNotifPopup)
+            syncVinylSpin(media?.isPlaying == true && !showingNotifPopup)
 
             val targetW = dpToPx(activeWidthDp)
             if (animate) {
@@ -467,7 +629,7 @@ class OverlayService : Service(), IslandBus.Listener {
             viewCompactVinylHole.visibility = View.GONE
             layoutEqualizer.visibility = View.GONE
             handler.removeCallbacks(eqRunnable)
-            updateVinylSpin(false)
+            syncVinylSpin(false)
 
             val idleW = dpToPx(38)
             if (animate) {
@@ -482,15 +644,15 @@ class OverlayService : Service(), IslandBus.Listener {
     override fun onNewNotification(payload: NotifPayload) {
         handler.post {
             handler.removeCallbacks(autoCollapseRunnable)
+            handler.removeCallbacks(autoHideChargingRunnable)
+            showingChargingPopup = false
             showingNotifPopup = true
             activeNotifIntent = payload.contentIntent
-            updateVinylSpin(false)
+            syncVinylSpin(false)
 
-            // Reset rotasi vinyl agar foto profil pengirim tetap tegak
             ivExpandedIcon.rotation = 0f
             viewExpandedVinylHole.visibility = View.GONE
 
-            // Tampilkan avatar pengirim + lencana ikon aplikasi ala iOS
             if (payload.avatarIcon != null) {
                 ivExpandedIcon.setImageDrawable(payload.avatarIcon)
                 if (payload.appIcon != null) {
@@ -507,7 +669,6 @@ class OverlayService : Service(), IslandBus.Listener {
                 ivAppBadge.visibility = View.GONE
             }
 
-            // Format header ala iOS (contoh: "WHATSAPP • SEKARANG")
             val rawTitle = payload.title
             if (payload.appName != null) {
                 tvExpandedHeader.text = "${payload.appName.uppercase()} • SEKARANG"
@@ -526,12 +687,6 @@ class OverlayService : Service(), IslandBus.Listener {
             layoutMediaControls.visibility = View.GONE
             progressMedia.visibility = View.GONE
 
-            // Aksen garis tepi halus saat pesan masuk
-            setCapsuleAccentBorder("#34C759")
-            handler.postDelayed({
-                if (showingNotifPopup) setCapsuleAccentBorder(null)
-            }, 1400L)
-
             expandCapsule()
             handler.postDelayed(autoCollapseRunnable, 5000L)
         }
@@ -539,7 +694,7 @@ class OverlayService : Service(), IslandBus.Listener {
 
     override fun onMediaUpdated(payload: MediaPayload?) {
         handler.post {
-            if (!showingNotifPopup) {
+            if (!showingNotifPopup && !showingChargingPopup) {
                 if (payload != null && isExpanded) {
                     if (payload.albumArt != null) {
                         ivExpandedIcon.setImageBitmap(payload.albumArt)
@@ -562,7 +717,7 @@ class OverlayService : Service(), IslandBus.Listener {
                         val pct = ((payload.positionMs * 100) / payload.durationMs).toInt().coerceIn(0, 100)
                         progressMedia.progress = pct
                     }
-                    updateVinylSpin(payload.isPlaying)
+                    syncVinylSpin(payload.isPlaying)
                 } else if (payload == null && isExpanded) {
                     collapseCapsule()
                 } else {
@@ -593,4 +748,3 @@ class OverlayService : Service(), IslandBus.Listener {
         ).toInt()
     }
 }
-           
