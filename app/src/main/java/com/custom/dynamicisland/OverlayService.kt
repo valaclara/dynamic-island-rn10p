@@ -56,6 +56,7 @@ class OverlayService : Service(), IslandBus.Listener {
     private sealed class CarouselItem {
         data class Notif(val payload: NotifPayload) : CarouselItem()
         data class Media(val payload: MediaPayload) : CarouselItem()
+        data class Live(val payload: LiveActivityPayload) : CarouselItem()
     }
 
     private lateinit var windowManager: WindowManager
@@ -76,6 +77,7 @@ class OverlayService : Service(), IslandBus.Listener {
 
     private lateinit var ivCompactLeft: ImageView
     private lateinit var tvCompactBadge: TextView
+    private lateinit var tvCompactLive: TextView
     private lateinit var ivExpandedIcon: ImageView
     private lateinit var ivAppBadge: ImageView
     private lateinit var viewCompactVinylHole: View
@@ -125,7 +127,8 @@ class OverlayService : Service(), IslandBus.Listener {
         override fun run() {
             val media = IslandBus.currentMedia
             val hasNotifs = IslandBus.notifQueue.isNotEmpty()
-            if (media != null && media.isPlaying && !hasNotifs && !isExpanded && !showingChargingPopup) {
+            val hasLive = IslandBus.currentLiveActivity != null
+            if (media != null && media.isPlaying && !hasNotifs && !hasLive && !isExpanded && !showingChargingPopup) {
                 eqBar1.animate().scaleY(Random.nextFloat() * 0.75f + 0.25f).setDuration(150).start()
                 eqBar2.animate().scaleY(Random.nextFloat() * 0.85f + 0.15f).setDuration(150).start()
                 eqBar3.animate().scaleY(Random.nextFloat() * 0.75f + 0.25f).setDuration(150).start()
@@ -142,11 +145,12 @@ class OverlayService : Service(), IslandBus.Listener {
         override fun run() {
             val media = IslandBus.currentMedia
             val hasNotifs = IslandBus.notifQueue.isNotEmpty()
+            val hasLive = IslandBus.currentLiveActivity != null
             val items = getCarouselItems()
             val viewingMediaCard = isExpanded && items.getOrNull(currentPageIndex) is CarouselItem.Media
 
             if (media != null && media.isPlaying && !showingChargingPopup) {
-                if (!isExpanded && !hasNotifs) {
+                if (!isExpanded && !hasNotifs && !hasLive) {
                     ivCompactLeft.rotation = (ivCompactLeft.rotation + 1.8f) % 360f
                     handler.postDelayed(this, 32L)
                 } else if (viewingMediaCard) {
@@ -174,6 +178,28 @@ class OverlayService : Service(), IslandBus.Listener {
                 if (media.isPlaying) {
                     handler.postDelayed(this, 500L)
                 }
+            }
+        }
+    }
+
+    private val liveTickRunnable = object : Runnable {
+        override fun run() {
+            val live = IslandBus.currentLiveActivity ?: return
+            if (showingChargingPopup) return
+
+            val compactText = formatLiveCompactText(live)
+            if (!isExpanded && IslandBus.notifQueue.isEmpty() && tvCompactLive.visibility == View.VISIBLE) {
+                tvCompactLive.text = compactText
+            }
+
+            val items = getCarouselItems()
+            val activeItem = items.getOrNull(currentPageIndex)
+            if (isExpanded && activeItem is CarouselItem.Live && activeItem.payload.sourceKey == live.sourceKey) {
+                tvExpandedSubtitle.text = formatLiveExpandedDetail(live)
+            }
+
+            if (live.type == LiveActivityType.TIMER || live.type == LiveActivityType.CALL) {
+                handler.postDelayed(this, 1000L)
             }
         }
     }
@@ -227,6 +253,7 @@ class OverlayService : Service(), IslandBus.Listener {
         IslandNotificationService.instance?.refreshActiveSessions()
         registerReceiver(batteryReceiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         IslandBus.currentMedia?.let { onMediaUpdated(it) }
+        IslandBus.currentLiveActivity?.let { onLiveActivityUpdated(it) }
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -242,6 +269,7 @@ class OverlayService : Service(), IslandBus.Listener {
         handler.removeCallbacks(eqRunnable)
         handler.removeCallbacks(vinylRunnable)
         handler.removeCallbacks(mediaProgressRunnable)
+        handler.removeCallbacks(liveTickRunnable)
         widthAnimator?.cancel()
         try {
             unregisterReceiver(batteryReceiver)
@@ -291,6 +319,7 @@ class OverlayService : Service(), IslandBus.Listener {
 
         ivCompactLeft = rootView.findViewById(R.id.ivCompactLeft)
         tvCompactBadge = rootView.findViewById(R.id.tvCompactBadge)
+        tvCompactLive = rootView.findViewById(R.id.tvCompactLive)
         ivExpandedIcon = rootView.findViewById(R.id.ivExpandedIcon)
         ivAppBadge = rootView.findViewById(R.id.ivAppBadge)
         viewCompactVinylHole = rootView.findViewById(R.id.viewCompactVinylHole)
@@ -599,6 +628,13 @@ class OverlayService : Service(), IslandBus.Listener {
                 IslandBus.openMediaPlayer()
                 collapseCapsule()
             }
+            is CarouselItem.Live -> {
+                try {
+                    item.payload.contentIntent?.send()
+                } catch (_: Exception) {
+                }
+                collapseCapsule()
+            }
             null -> collapseCapsule()
         }
     }
@@ -636,6 +672,7 @@ class OverlayService : Service(), IslandBus.Listener {
     private fun getCarouselItems(): List<CarouselItem> {
         val list = mutableListOf<CarouselItem>()
         IslandBus.notifQueue.forEach { list.add(CarouselItem.Notif(it)) }
+        IslandBus.currentLiveActivity?.let { list.add(CarouselItem.Live(it)) }
         IslandBus.currentMedia?.let { list.add(CarouselItem.Media(it)) }
         return list
     }
@@ -715,6 +752,34 @@ class OverlayService : Service(), IslandBus.Listener {
                 syncVinylSpin(false)
             }
 
+            is CarouselItem.Live -> {
+                handler.removeCallbacks(mediaProgressRunnable)
+                val live = item.payload
+                ivExpandedIcon.rotation = 0f
+                viewExpandedVinylHole.visibility = View.GONE
+                ivAppBadge.visibility = View.GONE
+
+                if (live.icon != null) {
+                    ivExpandedIcon.setImageDrawable(live.icon)
+                } else {
+                    ivExpandedIcon.setImageResource(R.drawable.ic_notif)
+                }
+
+                tvExpandedHeader.text = when (live.type) {
+                    LiveActivityType.TIMER -> "TIMER AKTIF"
+                    LiveActivityType.NAVIGATION -> "NAVIGASI AKTIF"
+                    LiveActivityType.CALL -> "PANGGILAN BERLANGSUNG"
+                }
+                tvExpandedTitle.text = live.label
+                tvExpandedSubtitle.text = formatLiveExpandedDetail(live)
+
+                layoutNotifActions.visibility = View.VISIBLE
+                btnReplyNotif.visibility = View.GONE
+                layoutMediaControls.visibility = View.GONE
+                layoutMediaSeek.visibility = View.GONE
+                syncVinylSpin(false)
+            }
+
             is CarouselItem.Media -> {
                 val media = item.payload
                 val accentColor = extractDominantColor(media.albumArt)
@@ -750,6 +815,56 @@ class OverlayService : Service(), IslandBus.Listener {
         }
 
         renderPageDots(items.size, currentPageIndex)
+    }
+
+    private fun formatLiveCompactText(live: LiveActivityPayload): String {
+        return when (live.type) {
+            LiveActivityType.TIMER -> {
+                val endMs = live.targetEndTimeMs
+                if (endMs != null) {
+                    val remMs = (endMs - SystemClock.elapsedRealtime()).coerceAtLeast(0L)
+                    formatTimeMs(remMs)
+                } else {
+                    live.detail.ifEmpty { live.label }
+                }
+            }
+            LiveActivityType.CALL -> {
+                val startMs = live.startTimeMs
+                if (startMs != null && startMs > 0L) {
+                    val elapsedMs = (System.currentTimeMillis() - startMs).coerceAtLeast(0L)
+                    formatTimeMs(elapsedMs)
+                } else {
+                    "Telp"
+                }
+            }
+            LiveActivityType.NAVIGATION -> {
+                live.detail.ifEmpty { live.label }
+            }
+        }
+    }
+
+    private fun formatLiveExpandedDetail(live: LiveActivityPayload): String {
+        return when (live.type) {
+            LiveActivityType.TIMER -> {
+                val endMs = live.targetEndTimeMs
+                if (endMs != null) {
+                    val remMs = (endMs - SystemClock.elapsedRealtime()).coerceAtLeast(0L)
+                    "Sisa waktu: ${formatTimeMs(remMs)}"
+                } else {
+                    live.detail
+                }
+            }
+            LiveActivityType.CALL -> {
+                val startMs = live.startTimeMs
+                if (startMs != null && startMs > 0L) {
+                    val elapsedMs = (System.currentTimeMillis() - startMs).coerceAtLeast(0L)
+                    "Durasi: ${formatTimeMs(elapsedMs)}"
+                } else {
+                    live.detail
+                }
+            }
+            LiveActivityType.NAVIGATION -> live.detail
+        }
     }
 
     private fun renderPageDots(total: Int, activeIdx: Int) {
@@ -927,6 +1042,7 @@ class OverlayService : Service(), IslandBus.Listener {
         handler.removeCallbacks(eqRunnable)
         handler.removeCallbacks(vinylRunnable)
         handler.removeCallbacks(mediaProgressRunnable)
+        handler.removeCallbacks(liveTickRunnable)
         hideInlineReply()
 
         showingChargingPopup = true
@@ -1019,6 +1135,7 @@ class OverlayService : Service(), IslandBus.Listener {
             handler.removeCallbacks(autoCollapseRunnable)
             handler.removeCallbacks(autoHideChargingRunnable)
             handler.removeCallbacks(mediaProgressRunnable)
+            handler.removeCallbacks(liveTickRunnable)
             hideInlineReply()
             showingChargingPopup = false
             if (isExpanded) {
@@ -1112,6 +1229,9 @@ class OverlayService : Service(), IslandBus.Listener {
         val activeWidthDp = prefs.getInt("width_dp", 146)
         val media = IslandBus.currentMedia
         val latestNotif = IslandBus.notifQueue.firstOrNull()
+        val live = IslandBus.currentLiveActivity
+
+        handler.removeCallbacks(liveTickRunnable)
 
         if (latestNotif != null) {
             vinylCompactContainer.visibility = View.VISIBLE
@@ -1126,6 +1246,7 @@ class OverlayService : Service(), IslandBus.Listener {
             }
 
             layoutEqualizer.visibility = View.GONE
+            tvCompactLive.visibility = View.GONE
             tvCompactBadge.visibility = View.VISIBLE
             tvCompactBadge.text = IslandBus.notifQueue.size.toString()
 
@@ -1139,9 +1260,36 @@ class OverlayService : Service(), IslandBus.Listener {
                 capsuleContainer.layoutParams.width = targetW
                 capsuleContainer.requestLayout()
             }
+        } else if (live != null) {
+            vinylCompactContainer.visibility = View.VISIBLE
+            ivCompactLeft.rotation = 0f
+            viewCompactVinylHole.visibility = View.GONE
+            tvCompactBadge.visibility = View.GONE
+            layoutEqualizer.visibility = View.GONE
+
+            if (live.icon != null) {
+                ivCompactLeft.setImageDrawable(live.icon)
+            } else {
+                ivCompactLeft.setImageResource(R.drawable.ic_notif)
+            }
+
+            tvCompactLive.visibility = View.VISIBLE
+            tvCompactLive.text = formatLiveCompactText(live)
+            handler.removeCallbacks(eqRunnable)
+            syncVinylSpin(false)
+            handler.post(liveTickRunnable)
+
+            val targetW = dpToPx(activeWidthDp)
+            if (animate) {
+                animateCapsuleWidth(targetW, bounce = true)
+            } else {
+                capsuleContainer.layoutParams.width = targetW
+                capsuleContainer.requestLayout()
+            }
         } else if (media != null) {
             vinylCompactContainer.visibility = View.VISIBLE
             tvCompactBadge.visibility = View.GONE
+            tvCompactLive.visibility = View.GONE
             applyAdaptiveMediaColors(extractDominantColor(media.albumArt))
 
             if (media.albumArt != null) {
@@ -1172,6 +1320,7 @@ class OverlayService : Service(), IslandBus.Listener {
             viewCompactVinylHole.visibility = View.GONE
             layoutEqualizer.visibility = View.GONE
             tvCompactBadge.visibility = View.GONE
+            tvCompactLive.visibility = View.GONE
             handler.removeCallbacks(eqRunnable)
             syncVinylSpin(false)
 
@@ -1225,6 +1374,33 @@ class OverlayService : Service(), IslandBus.Listener {
                 } else {
                     currentPageIndex = currentPageIndex.coerceIn(0, items.lastIndex)
                     if (items[currentPageIndex] is CarouselItem.Media) {
+                        renderCarouselPage(slideDir = 0)
+                    } else {
+                        renderPageDots(items.size, currentPageIndex)
+                    }
+                }
+            } else {
+                updateCompactState(animate = true)
+            }
+        }
+    }
+
+    override fun onLiveActivityUpdated(payload: LiveActivityPayload?) {
+        handler.post {
+            if (showingChargingPopup) return@post
+
+            if (payload != null && (payload.type == LiveActivityType.TIMER || payload.type == LiveActivityType.CALL)) {
+                handler.removeCallbacks(liveTickRunnable)
+                handler.post(liveTickRunnable)
+            }
+
+            if (isExpanded) {
+                val items = getCarouselItems()
+                if (items.isEmpty()) {
+                    collapseCapsule()
+                } else {
+                    currentPageIndex = currentPageIndex.coerceIn(0, items.lastIndex)
+                    if (items[currentPageIndex] is CarouselItem.Live) {
                         renderCarouselPage(slideDir = 0)
                     } else {
                         renderPageDots(items.size, currentPageIndex)
