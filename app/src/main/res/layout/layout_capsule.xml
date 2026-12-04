@@ -48,6 +48,20 @@
                 android:layout_height="1dp"
                 android:layout_weight="1" />
 
+            <!-- BADGE JUMLAH NOTIFIKASI MASUK -->
+            <TextView
+                android:id="@+id/tvCompactBadge"
+                android:layout_width="wrap_content"
+                android:layout_height="17dp"
+                android:gravity="center"
+                android:minWidth="17dp"
+                android:paddingHorizontal="4dp"
+                android:text="1"
+                android:textColor="#FFFFFF"
+                android:textSize="10sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
+
             <!-- GELOMBANG MUSIK ANIMASI DI KANAN KAMERA -->
             <LinearLayout
                 android:id="@+id/layoutEqualizer"
@@ -274,6 +288,16 @@
                 android:progress="30"
                 android:progressBackgroundTint="#2C2C2E"
                 android:progressTint="#FFFFFF"
+                android:visibility="gone" />
+
+            <!-- INDIKATOR TITIK HALAMAN CAROUSEL -->
+            <LinearLayout
+                android:id="@+id/layoutPageDots"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:gravity="center"
+                android:orientation="horizontal"
                 android:visibility="gone" />
 
             <!-- TOMBOL KONTROL MUSIK -->
