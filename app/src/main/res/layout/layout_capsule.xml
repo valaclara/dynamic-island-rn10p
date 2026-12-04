@@ -72,7 +72,8 @@
             android:layout_height="wrap_content"
             android:orientation="vertical"
             android:paddingHorizontal="6dp"
-            android:paddingVertical="12dp"
+            android:paddingTop="28dp"
+            android:paddingBottom="14dp"
             android:visibility="gone">
 
             <LinearLayout
