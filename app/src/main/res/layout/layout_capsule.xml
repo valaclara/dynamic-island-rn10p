@@ -12,7 +12,7 @@
         android:background="@drawable/bg_capsule"
         android:gravity="center_vertical"
         android:orientation="vertical"
-        android:paddingHorizontal="10dp">
+        android:paddingHorizontal="12dp">
 
         <!-- MODE RINGKAS (SEJAJAR PUNCH-HOLE) -->
         <LinearLayout
@@ -22,12 +22,26 @@
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
-            <ImageView
-                android:id="@+id/ivCompactLeft"
-                android:layout_width="20dp"
-                android:layout_height="20dp"
-                android:scaleType="centerCrop"
-                android:visibility="gone" />
+            <!-- MINI VINYL / IKON KIRI -->
+            <FrameLayout
+                android:id="@+id/vinylCompactContainer"
+                android:layout_width="21dp"
+                android:layout_height="21dp"
+                android:visibility="gone">
+
+                <ImageView
+                    android:id="@+id/ivCompactLeft"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:scaleType="centerCrop" />
+
+                <View
+                    android:id="@+id/viewCompactVinylHole"
+                    android:layout_width="5dp"
+                    android:layout_height="5dp"
+                    android:layout_gravity="center"
+                    android:visibility="gone" />
+            </FrameLayout>
 
             <View
                 android:layout_width="0dp"
@@ -65,14 +79,14 @@
             </LinearLayout>
         </LinearLayout>
 
-        <!-- MODE MELEBAR (EXPANDED CARD) -->
+        <!-- MODE MELEBAR (EXPANDED CARD ALA iOS) -->
         <LinearLayout
             android:id="@+id/layoutExpanded"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
             android:paddingHorizontal="6dp"
-            android:paddingTop="28dp"
+            android:paddingTop="40dp"
             android:paddingBottom="14dp"
             android:visibility="gone">
 
@@ -82,29 +96,68 @@
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
-                <ImageView
-                    android:id="@+id/ivExpandedIcon"
-                    android:layout_width="44dp"
-                    android:layout_height="44dp"
-                    android:scaleType="centerCrop"
-                    android:src="@drawable/ic_notif" />
+                <!-- AVATAR / VINYL + LENCANA IKON APLIKASI -->
+                <FrameLayout
+                    android:id="@+id/avatarContainer"
+                    android:layout_width="50dp"
+                    android:layout_height="50dp">
+
+                    <ImageView
+                        android:id="@+id/ivExpandedIcon"
+                        android:layout_width="46dp"
+                        android:layout_height="46dp"
+                        android:layout_gravity="top|start"
+                        android:scaleType="centerCrop"
+                        android:src="@drawable/ic_notif" />
+
+                    <View
+                        android:id="@+id/viewExpandedVinylHole"
+                        android:layout_width="11dp"
+                        android:layout_height="11dp"
+                        android:layout_gravity="top|start"
+                        android:layout_marginStart="17.5dp"
+                        android:layout_marginTop="17.5dp"
+                        android:visibility="gone" />
+
+                    <ImageView
+                        android:id="@+id/ivAppBadge"
+                        android:layout_width="19dp"
+                        android:layout_height="19dp"
+                        android:layout_gravity="bottom|end"
+                        android:padding="1.5dp"
+                        android:scaleType="centerCrop"
+                        android:visibility="gone" />
+                </FrameLayout>
 
                 <LinearLayout
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginHorizontal="12dp"
+                    android:layout_marginStart="12dp"
                     android:layout_weight="1"
                     android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/tvExpandedHeader"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:letterSpacing="0.06"
+                        android:maxLines="1"
+                        android:text="PESAN MASUK • SEKARANG"
+                        android:textColor="#8E8E93"
+                        android:textSize="10sp"
+                        android:textStyle="bold" />
 
                     <TextView
                         android:id="@+id/tvExpandedTitle"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:layout_marginTop="1dp"
                         android:ellipsize="end"
                         android:maxLines="1"
-                        android:text="Judul"
+                        android:text="Pengirim"
                         android:textColor="#FFFFFF"
-                        android:textSize="14sp"
+                        android:textSize="15sp"
                         android:textStyle="bold" />
 
                     <TextView
@@ -113,18 +166,44 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
                         android:ellipsize="end"
-                        android:maxLines="2"
-                        android:text="Subjudul"
-                        android:textColor="#B3B3B3"
-                        android:textSize="12sp" />
+                        android:lineSpacingExtra="2dp"
+                        android:maxLines="3"
+                        android:text="Isi pesan masuk..."
+                        android:textColor="#E5E5EA"
+                        android:textSize="13sp" />
                 </LinearLayout>
+            </LinearLayout>
 
-                <ImageView
+            <!-- TOMBOL PILL AKSI PESAN ALA iOS -->
+            <LinearLayout
+                android:id="@+id/layoutNotifActions"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:orientation="horizontal"
+                android:visibility="gone">
+
+                <TextView
+                    android:id="@+id/btnOpenNotif"
+                    android:layout_width="0dp"
+                    android:layout_height="34dp"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:text="Buka Pesan"
+                    android:textColor="#FFFFFF"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+
+                <TextView
                     android:id="@+id/btnCloseCapsule"
-                    android:layout_width="28dp"
-                    android:layout_height="28dp"
-                    android:padding="5dp"
-                    android:src="@drawable/ic_close" />
+                    android:layout_width="86dp"
+                    android:layout_height="34dp"
+                    android:layout_marginStart="8dp"
+                    android:gravity="center"
+                    android:text="Tutup"
+                    android:textColor="#AEAEB2"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
             </LinearLayout>
 
             <!-- PROGRESS BAR DURASI LAGU -->
@@ -133,10 +212,10 @@
                 style="?android:attr/progressBarStyleHorizontal"
                 android:layout_width="match_parent"
                 android:layout_height="3dp"
-                android:layout_marginTop="10dp"
+                android:layout_marginTop="12dp"
                 android:max="100"
                 android:progress="30"
-                android:progressBackgroundTint="#333333"
+                android:progressBackgroundTint="#2C2C2E"
                 android:progressTint="#FFFFFF"
                 android:visibility="gone" />
 
