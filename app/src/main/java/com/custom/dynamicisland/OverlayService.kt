@@ -509,4 +509,88 @@ class OverlayService : Service(), IslandBus.Listener {
 
             // Format header ala iOS (contoh: "WHATSAPP • SEKARANG")
             val rawTitle = payload.title
+            if (payload.appName != null) {
+                tvExpandedHeader.text = "${payload.appName.uppercase()} • SEKARANG"
+                tvExpandedTitle.text = rawTitle
+            } else if (rawTitle.contains(" • ")) {
+                val parts = rawTitle.split(" • ", limit = 2)
+                tvExpandedHeader.text = "${parts[0].uppercase()} • SEKARANG"
+                tvExpandedTitle.text = parts[1]
+            } else {
+                tvExpandedHeader.text = "PESAN MASUK • SEKARANG"
+                tvExpandedTitle.text = rawTitle
+            }
+
+            tvExpandedSubtitle.text = payload.text
+            layoutNotifActions.visibility = View.VISIBLE
+            layoutMediaControls.visibility = View.GONE
+            progressMedia.visibility = View.GONE
+
+            // Aksen garis tepi halus saat pesan masuk
+            setCapsuleAccentBorder("#34C759")
+            handler.postDelayed({
+                if (showingNotifPopup) setCapsuleAccentBorder(null)
+            }, 1400L)
+
+            expandCapsule()
+            handler.postDelayed(autoCollapseRunnable, 5000L)
+        }
+    }
+
+    override fun onMediaUpdated(payload: MediaPayload?) {
+        handler.post {
+            if (!showingNotifPopup) {
+                if (payload != null && isExpanded) {
+                    if (payload.albumArt != null) {
+                        ivExpandedIcon.setImageBitmap(payload.albumArt)
+                        viewExpandedVinylHole.visibility = View.VISIBLE
+                    } else {
+                        ivExpandedIcon.setImageResource(R.drawable.ic_music)
+                        viewExpandedVinylHole.visibility = View.GONE
+                    }
+                    ivAppBadge.visibility = View.GONE
+                    tvExpandedHeader.text = "SEDANG DIPUTAR"
+                    tvExpandedTitle.text = payload.title
+                    tvExpandedSubtitle.text = payload.artist.ifEmpty { "Pemutar Musik" }
+                    layoutNotifActions.visibility = View.GONE
+                    layoutMediaControls.visibility = View.VISIBLE
+                    btnPlayPause.setImageResource(
+                        if (payload.isPlaying) R.drawable.ic_pause else R.drawable.ic_play
+                    )
+                    if (payload.durationMs > 0) {
+                        progressMedia.visibility = View.VISIBLE
+                        val pct = ((payload.positionMs * 100) / payload.durationMs).toInt().coerceIn(0, 100)
+                        progressMedia.progress = pct
+                    }
+                    updateVinylSpin(payload.isPlaying)
+                } else if (payload == null && isExpanded) {
+                    collapseCapsule()
+                } else {
+                    updateCompactState(animate = true)
+                }
+            }
+        }
+    }
+
+    override fun onCalibrationChanged() {
+        handler.post {
+            applyCalibration()
+            capsuleContainer.requestLayout()
+        }
+    }
+
+    override fun onOverlayLayerChanged() {
+        handler.post {
+            attachToWindow()
+        }
+    }
+
+    private fun dpToPx(dp: Int): Int {
+        return TypedValue.applyDimension(
+            TypedValue.COMPLEX_UNIT_DIP,
+            dp.toFloat(),
+            resources.displayMetrics
+        ).toInt()
+    }
+}
            
