@@ -28,6 +28,7 @@ object IslandBus {
         fun onNewNotification(payload: NotifPayload)
         fun onMediaUpdated(payload: MediaPayload?)
         fun onCalibrationChanged()
+        fun onOverlayLayerChanged()
     }
 
     var listener: Listener? = null
