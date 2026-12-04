@@ -3,16 +3,16 @@
     android:id="@+id/capsuleRoot"
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
-    android:padding="4dp">
+    android:padding="2dp">
 
     <LinearLayout
         android:id="@+id/capsuleContainer"
-        android:layout_width="136dp"
-        android:layout_height="34dp"
+        android:layout_width="40dp"
+        android:layout_height="30dp"
         android:background="@drawable/bg_capsule"
         android:gravity="center_vertical"
         android:orientation="vertical"
-        android:paddingHorizontal="12dp">
+        android:paddingHorizontal="10dp">
 
         <!-- MODE RINGKAS (SEJAJAR PUNCH-HOLE) -->
         <LinearLayout
@@ -24,21 +24,45 @@
 
             <ImageView
                 android:id="@+id/ivCompactLeft"
-                android:layout_width="18dp"
-                android:layout_height="18dp"
-                android:src="@drawable/ic_music" />
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:scaleType="centerCrop"
+                android:visibility="gone" />
 
             <View
                 android:layout_width="0dp"
                 android:layout_height="1dp"
                 android:layout_weight="1" />
 
-            <ImageView
-                android:id="@+id/ivCompactRight"
-                android:layout_width="16dp"
+            <!-- GELOMBANG MUSIK ANIMASI DI KANAN KAMERA -->
+            <LinearLayout
+                android:id="@+id/layoutEqualizer"
+                android:layout_width="wrap_content"
                 android:layout_height="16dp"
-                android:src="@drawable/ic_notif"
-                android:visibility="invisible" />
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:visibility="gone">
+
+                <View
+                    android:id="@+id/eqBar1"
+                    android:layout_width="2.5dp"
+                    android:layout_height="12dp"
+                    android:layout_marginEnd="2dp"
+                    android:background="#1DB954" />
+
+                <View
+                    android:id="@+id/eqBar2"
+                    android:layout_width="2.5dp"
+                    android:layout_height="14dp"
+                    android:layout_marginEnd="2dp"
+                    android:background="#69F0AE" />
+
+                <View
+                    android:id="@+id/eqBar3"
+                    android:layout_width="2.5dp"
+                    android:layout_height="10dp"
+                    android:background="#1DB954" />
+            </LinearLayout>
         </LinearLayout>
 
         <!-- MODE MELEBAR (EXPANDED CARD) -->
@@ -47,7 +71,8 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:paddingVertical="10dp"
+            android:paddingHorizontal="6dp"
+            android:paddingVertical="12dp"
             android:visibility="gone">
 
             <LinearLayout
@@ -58,14 +83,15 @@
 
                 <ImageView
                     android:id="@+id/ivExpandedIcon"
-                    android:layout_width="34dp"
-                    android:layout_height="34dp"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:scaleType="centerCrop"
                     android:src="@drawable/ic_notif" />
 
                 <LinearLayout
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginHorizontal="10dp"
+                    android:layout_marginHorizontal="12dp"
                     android:layout_weight="1"
                     android:orientation="vertical">
 
@@ -75,7 +101,7 @@
                         android:layout_height="wrap_content"
                         android:ellipsize="end"
                         android:maxLines="1"
-                        android:text="Judul Notifikasi"
+                        android:text="Judul"
                         android:textColor="#FFFFFF"
                         android:textSize="14sp"
                         android:textStyle="bold" />
@@ -84,51 +110,65 @@
                         android:id="@+id/tvExpandedSubtitle"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
                         android:ellipsize="end"
                         android:maxLines="2"
-                        android:text="Isi pesan masuk..."
-                        android:textColor="#CCCCCC"
+                        android:text="Subjudul"
+                        android:textColor="#B3B3B3"
                         android:textSize="12sp" />
                 </LinearLayout>
 
                 <ImageView
                     android:id="@+id/btnCloseCapsule"
-                    android:layout_width="26dp"
-                    android:layout_height="26dp"
-                    android:padding="4dp"
+                    android:layout_width="28dp"
+                    android:layout_height="28dp"
+                    android:padding="5dp"
                     android:src="@drawable/ic_close" />
             </LinearLayout>
+
+            <!-- PROGRESS BAR DURASI LAGU -->
+            <ProgressBar
+                android:id="@+id/progressMedia"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent"
+                android:layout_height="3dp"
+                android:layout_marginTop="10dp"
+                android:max="100"
+                android:progress="30"
+                android:progressBackgroundTint="#333333"
+                android:progressTint="#FFFFFF"
+                android:visibility="gone" />
 
             <!-- TOMBOL KONTROL MUSIK -->
             <LinearLayout
                 android:id="@+id/layoutMediaControls"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
+                android:layout_marginTop="8dp"
                 android:gravity="center"
                 android:orientation="horizontal"
                 android:visibility="gone">
 
                 <ImageView
                     android:id="@+id/btnPrev"
-                    android:layout_width="36dp"
-                    android:layout_height="36dp"
-                    android:padding="6dp"
+                    android:layout_width="38dp"
+                    android:layout_height="38dp"
+                    android:padding="7dp"
                     android:src="@drawable/ic_prev" />
 
                 <ImageView
                     android:id="@+id/btnPlayPause"
-                    android:layout_width="42dp"
-                    android:layout_height="42dp"
-                    android:layout_marginHorizontal="24dp"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:layout_marginHorizontal="28dp"
                     android:padding="6dp"
                     android:src="@drawable/ic_play" />
 
                 <ImageView
                     android:id="@+id/btnNext"
-                    android:layout_width="36dp"
-                    android:layout_height="36dp"
-                    android:padding="6dp"
+                    android:layout_width="38dp"
+                    android:layout_height="38dp"
+                    android:padding="7dp"
                     android:src="@drawable/ic_next" />
             </LinearLayout>
         </LinearLayout>
