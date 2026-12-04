@@ -3,6 +3,7 @@ package com.custom.dynamicisland
 import android.app.Notification
 import android.content.ComponentName
 import android.content.Context
+import android.graphics.Bitmap
 import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
@@ -73,13 +74,36 @@ class IslandNotificationService : NotificationListenerService() {
         val meta = controller.metadata
         val title = meta?.getString(MediaMetadata.METADATA_KEY_TITLE) ?: "Memutar Musik"
         val artist = meta?.getString(MediaMetadata.METADATA_KEY_ARTIST) ?: ""
-        val state = controller.playbackState?.state
+        val duration = meta?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L
+
+        val rawArt = meta?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
+            ?: meta?.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
+        val albumArt = rawArt?.let {
+            try {
+                Bitmap.createScaledBitmap(it, 140, 140, true)
+            } catch (_: Exception) {
+                null
+            }
+        }
+
+        val playback = controller.playbackState
+        val state = playback?.state
+        val position = playback?.position ?: 0L
         val isPlaying = state == PlaybackState.STATE_PLAYING
 
         if (state == PlaybackState.STATE_STOPPED || state == PlaybackState.STATE_NONE) {
             IslandBus.updateMedia(null)
         } else {
-            IslandBus.updateMedia(MediaPayload(title, artist, isPlaying))
+            IslandBus.updateMedia(
+                MediaPayload(
+                    title = title,
+                    artist = artist,
+                    isPlaying = isPlaying,
+                    albumArt = albumArt,
+                    durationMs = duration,
+                    positionMs = position
+                )
+            )
         }
     }
 
@@ -93,11 +117,25 @@ class IslandNotificationService : NotificationListenerService() {
         val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim()
 
         if (!title.isNullOrEmpty() && !text.isNullOrEmpty()) {
+            val appIcon = try {
+                packageManager.getApplicationIcon(sbn.packageName)
+            } catch (_: Exception) {
+                null
+            }
+
+            val avatar = try {
+                sbn.notification.getLargeIcon()?.loadDrawable(this)
+            } catch (_: Exception) {
+                null
+            }
+
             IslandBus.postNotification(
                 NotifPayload(
                     title = title,
                     text = text,
-                    contentIntent = sbn.notification.contentIntent
+                    contentIntent = sbn.notification.contentIntent,
+                    appIcon = appIcon,
+                    avatarIcon = avatar
                 )
             )
         }
