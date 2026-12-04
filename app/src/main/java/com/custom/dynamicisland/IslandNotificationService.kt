@@ -183,6 +183,7 @@ class IslandNotificationService : NotificationListenerService() {
 
             IslandBus.postNotification(
                 NotifPayload(
+                    key = sbn.key,
                     title = title,
                     text = text,
                     contentIntent = sbn.notification.contentIntent,
@@ -201,7 +202,9 @@ class IslandNotificationService : NotificationListenerService() {
         val mediaToken = extras.getParcelable<MediaSession.Token>(Notification.EXTRA_MEDIA_SESSION)
         if (mediaToken != null && trackedController?.sessionToken == mediaToken) {
             refreshActiveSessions()
+            return
         }
+        IslandBus.removeNotificationByKey(sbn.key)
     }
 
     @Suppress("DEPRECATION")
