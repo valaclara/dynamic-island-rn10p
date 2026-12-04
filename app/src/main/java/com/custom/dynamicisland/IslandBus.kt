@@ -1,19 +1,26 @@
 package com.custom.dynamicisland
 
 import android.app.PendingIntent
+import android.graphics.Bitmap
+import android.graphics.drawable.Drawable
 import android.media.session.MediaController
 import android.media.session.PlaybackState
 
 data class NotifPayload(
     val title: String,
     val text: String,
-    val contentIntent: PendingIntent? = null
+    val contentIntent: PendingIntent? = null,
+    val appIcon: Drawable? = null,
+    val avatarIcon: Drawable? = null
 )
 
 data class MediaPayload(
     val title: String,
     val artist: String,
-    val isPlaying: Boolean
+    val isPlaying: Boolean,
+    val albumArt: Bitmap? = null,
+    val durationMs: Long = 0L,
+    val positionMs: Long = 0L
 )
 
 object IslandBus {
