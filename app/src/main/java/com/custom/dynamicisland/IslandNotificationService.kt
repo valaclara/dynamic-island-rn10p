@@ -151,6 +151,9 @@ class IslandNotificationService : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         if (sbn == null) return
         if (sbn.packageName == packageName) return
+        if (tryHandleLiveActivity(sbn, extras, appName, appIcon)) {
+                return
+        }
 
         val extras = sbn.notification?.extras ?: return
 
@@ -211,6 +214,8 @@ class IslandNotificationService : NotificationListenerService() {
             refreshActiveSessions()
             return
         }
+        IslandBus.removeNotificationByKey(sbn.key)
+        IslandBus.clearLiveActivityByKey(sbn.key)
         IslandBus.removeNotificationByKey(sbn.key)
     }
 
