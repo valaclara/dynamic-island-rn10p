@@ -8,6 +8,23 @@ import android.graphics.drawable.Drawable
 import android.media.session.MediaController
 import android.media.session.PlaybackState
 
+enum class LiveActivityType {
+    TIMER,
+    NAVIGATION,
+    CALL
+}
+
+data class LiveActivityPayload(
+    val type: LiveActivityType,
+    val label: String,
+    val detail: String,
+    val sourceKey: String,
+    val icon: Drawable? = null,
+    val contentIntent: PendingIntent? = null,
+    val targetEndTimeMs: Long? = null,
+    val startTimeMs: Long? = null
+)
+
 data class NotifPayload(
     val title: String,
     val text: String,
@@ -36,6 +53,7 @@ object IslandBus {
         fun onNewNotification(payload: NotifPayload)
         fun onNotificationQueueChanged()
         fun onMediaUpdated(payload: MediaPayload?)
+        fun onLiveActivityUpdated(payload: LiveActivityPayload?)
         fun onCalibrationChanged()
         fun onOverlayLayerChanged()
     }
@@ -45,6 +63,7 @@ object IslandBus {
     var listener: Listener? = null
     var activeMediaController: MediaController? = null
     var currentMedia: MediaPayload? = null
+    var currentLiveActivity: LiveActivityPayload? = null
     val notifQueue: MutableList<NotifPayload> = mutableListOf()
 
     fun postNotification(payload: NotifPayload) {
@@ -73,6 +92,18 @@ object IslandBus {
     fun updateMedia(payload: MediaPayload?) {
         currentMedia = payload
         listener?.onMediaUpdated(payload)
+    }
+
+    fun updateLiveActivity(payload: LiveActivityPayload?) {
+        currentLiveActivity = payload
+        listener?.onLiveActivityUpdated(payload)
+    }
+
+    fun clearLiveActivityByKey(key: String) {
+        if (currentLiveActivity?.sourceKey == key) {
+            currentLiveActivity = null
+            listener?.onLiveActivityUpdated(null)
+        }
     }
 
     fun togglePlayPause() {
