@@ -260,6 +260,120 @@ class IslandNotificationService : NotificationListenerService() {
         return null
     }
 
+    private fun tryHandleLiveActivity(
+        sbn: StatusBarNotification,
+        extras: Bundle,
+        appName: String?,
+        appIcon: Drawable?
+    ): Boolean {
+        val pkg = sbn.packageName.lowercase()
+        val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim().orEmpty()
+        val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim().orEmpty()
+        val combined = "$title $text"
+        val isOngoing = (sbn.notification.flags and Notification.FLAG_ONGOING_EVENT) != 0
+
+        // 1. Panggilan aktif (Telepon / WhatsApp / Messenger)
+        val isCallCategory = Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP &&
+            sbn.notification.category == Notification.CATEGORY_CALL
+        if (isCallCategory || (isOngoing && combined.contains("panggilan", ignoreCase = true) ||
+                combined.contains("call", ignoreCase = true) || combined.contains("calling", ignoreCase = true))
+        ) {
+            val startTime = if (sbn.notification.`when` > 0L) {
+                sbn.notification.`when`
+            } else {
+                System.currentTimeMillis()
+            }
+            IslandBus.updateLiveActivity(
+                LiveActivityPayload(
+                    type = LiveActivityType.CALL,
+                    label = title.ifEmpty { appName ?: "Panggilan Aktif" },
+                    detail = text.ifEmpty { "Sedang berlangsung" },
+                    sourceKey = sbn.key,
+                    icon = appIcon,
+                    contentIntent = sbn.notification.contentIntent,
+                    startTimeMs = startTime
+                )
+            )
+            return true
+        }
+
+        // 2. Navigasi Google Maps
+        val isMaps = pkg.contains("maps") ||
+            (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP &&
+                sbn.notification.category == Notification.CATEGORY_NAVIGATION)
+        if (isMaps && (isOngoing || title.isNotEmpty() || text.isNotEmpty())) {
+            val navSummary = when {
+                title.isNotEmpty() && text.isNotEmpty() -> "$title • $text"
+                title.isNotEmpty() -> title
+                else -> text
+            }
+            IslandBus.updateLiveActivity(
+                LiveActivityPayload(
+                    type = LiveActivityType.NAVIGATION,
+                    label = appName ?: "Navigasi",
+                    detail = navSummary,
+                    sourceKey = sbn.key,
+                    icon = appIcon,
+                    contentIntent = sbn.notification.contentIntent
+                )
+            )
+            return true
+        }
+
+        // 3. Timer / Hitung mundur aplikasi Jam
+        val isClock = pkg.contains("deskclock") || pkg.contains("clock") || pkg.contains("alarm")
+        val chronometerCountDown = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N &&
+            extras.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN, false)
+        val usesChronometer = extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER, false) ||
+            chronometerCountDown || sbn.notification.usesChronometer
+        val countdownFromText = parseCountdownMillis(combined)
+
+        if (isClock && (chronometerCountDown || usesChronometer || countdownFromText != null)) {
+            val targetEnd = when {
+                countdownFromText != null -> SystemClock.elapsedRealtime() + countdownFromText
+                chronometerCountDown && sbn.notification.`when` > 0L -> {
+                    val deltaWall = sbn.notification.`when` - System.currentTimeMillis()
+                    SystemClock.elapsedRealtime() + deltaWall.coerceAtLeast(1000L)
+                }
+                else -> null
+            }
+            IslandBus.updateLiveActivity(
+                LiveActivityPayload(
+                    type = LiveActivityType.TIMER,
+                    label = title.ifEmpty { appName ?: "Timer" },
+                    detail = text.ifEmpty { "Hitung mundur" },
+                    sourceKey = sbn.key,
+                    icon = appIcon,
+                    contentIntent = sbn.notification.contentIntent,
+                    targetEndTimeMs = targetEnd
+                )
+            )
+            return true
+        }
+
+        return false
+    }
+
+    private fun parseCountdownMillis(source: String): Long? {
+        val hmsRegex = Regex("""\b(\d{1,2}):([0-5]\d):([0-5]\d)\b""")
+        hmsRegex.find(source)?.let { m ->
+            val h = m.groupValues[1].toLongOrNull() ?: 0L
+            val min = m.groupValues[2].toLongOrNull() ?: 0L
+            val sec = m.groupValues[3].toLongOrNull() ?: 0L
+            val total = ((h * 3600L) + (min * 60L) + sec) * 1000L
+            if (total > 0L) return total
+        }
+
+        val msRegex = Regex("""\b(\d{1,3}):([0-5]\d)\b""")
+        msRegex.find(source)?.let { m ->
+            val min = m.groupValues[1].toLongOrNull() ?: 0L
+            val sec = m.groupValues[2].toLongOrNull() ?: 0L
+            val total = ((min * 60L) + sec) * 1000L
+            if (total > 0L) return total
+        }
+        return null
+    }
+
     private fun extractReplyAction(notification: Notification): Pair<Notification.Action, RemoteInput>? {
         val actions = notification.actions ?: return null
         for (action in actions) {
