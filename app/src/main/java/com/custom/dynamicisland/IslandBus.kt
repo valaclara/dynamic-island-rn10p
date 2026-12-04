@@ -11,7 +11,8 @@ import android.media.session.PlaybackState
 enum class LiveActivityType {
     TIMER,
     NAVIGATION,
-    CALL
+    INCOMING_CALL,
+    ACTIVE_CALL
 }
 
 data class LiveActivityPayload(
@@ -20,9 +21,13 @@ data class LiveActivityPayload(
     val detail: String,
     val sourceKey: String,
     val icon: Drawable? = null,
+    val avatarIcon: Drawable? = null,
     val contentIntent: PendingIntent? = null,
+    val acceptIntent: PendingIntent? = null,
+    val declineIntent: PendingIntent? = null,
     val targetEndTimeMs: Long? = null,
-    val startTimeMs: Long? = null
+    val startTimeMs: Long? = null,
+    val autoExpandOnArrive: Boolean = false
 )
 
 data class NotifPayload(
