@@ -4,12 +4,15 @@ import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.RemoteInput
 import android.app.Service
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.res.ColorStateList
 import android.content.res.Configuration
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ColorFilter
@@ -21,9 +24,11 @@ import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.os.BatteryManager
 import android.os.Build
+import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.SystemClock
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.LayoutInflater
@@ -34,10 +39,13 @@ import android.view.ViewOutlineProvider
 import android.view.WindowManager
 import android.view.animation.DecelerateInterpolator
 import android.view.animation.OvershootInterpolator
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
+import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.ProgressBar
+import android.widget.SeekBar
 import android.widget.TextView
 import androidx.core.app.NotificationCompat
 import kotlin.math.abs
@@ -59,7 +67,9 @@ class OverlayService : Service(), IslandBus.Listener {
     private lateinit var layoutCharging: LinearLayout
     private lateinit var layoutExpanded: LinearLayout
     private lateinit var layoutMediaControls: LinearLayout
+    private lateinit var layoutMediaSeek: LinearLayout
     private lateinit var layoutNotifActions: LinearLayout
+    private lateinit var layoutReplyInput: LinearLayout
     private lateinit var layoutEqualizer: LinearLayout
     private lateinit var layoutPageDots: LinearLayout
     private lateinit var vinylCompactContainer: FrameLayout
@@ -80,8 +90,13 @@ class OverlayService : Service(), IslandBus.Listener {
     private lateinit var tvExpandedHeader: TextView
     private lateinit var tvExpandedTitle: TextView
     private lateinit var tvExpandedSubtitle: TextView
+    private lateinit var btnReplyNotif: TextView
+    private lateinit var etQuickReply: EditText
+    private lateinit var btnSendReply: TextView
     private lateinit var btnPlayPause: ImageView
-    private lateinit var progressMedia: ProgressBar
+    private lateinit var seekBarMedia: SeekBar
+    private lateinit var tvMediaElapsed: TextView
+    private lateinit var tvMediaDuration: TextView
 
     private lateinit var eqBar1: View
     private lateinit var eqBar2: View
@@ -91,6 +106,7 @@ class OverlayService : Service(), IslandBus.Listener {
     private var isExpanded = false
     private var currentPageIndex = 0
     private var showingChargingPopup = false
+    private var isUserSeeking = false
     private var widthAnimator: ValueAnimator? = null
 
     private var hasInitializedBattery = false
@@ -136,6 +152,27 @@ class OverlayService : Service(), IslandBus.Listener {
                 } else if (viewingMediaCard) {
                     ivExpandedIcon.rotation = (ivExpandedIcon.rotation + 1.5f) % 360f
                     handler.postDelayed(this, 32L)
+                }
+            }
+        }
+    }
+
+    private val mediaProgressRunnable = object : Runnable {
+        override fun run() {
+            val media = IslandBus.currentMedia
+            val items = getCarouselItems()
+            val viewingMedia = isExpanded && items.getOrNull(currentPageIndex) is CarouselItem.Media
+
+            if (media != null && viewingMedia && media.durationMs > 0L) {
+                if (!isUserSeeking) {
+                    val currentPos = computeCurrentPositionMs(media)
+                    val pct = ((currentPos * 1000L) / media.durationMs).toInt().coerceIn(0, 1000)
+                    seekBarMedia.progress = pct
+                    tvMediaElapsed.text = formatTimeMs(currentPos)
+                    tvMediaDuration.text = formatTimeMs(media.durationMs)
+                }
+                if (media.isPlaying) {
+                    handler.postDelayed(this, 500L)
                 }
             }
         }
@@ -204,6 +241,7 @@ class OverlayService : Service(), IslandBus.Listener {
         handler.removeCallbacks(autoHideChargingRunnable)
         handler.removeCallbacks(eqRunnable)
         handler.removeCallbacks(vinylRunnable)
+        handler.removeCallbacks(mediaProgressRunnable)
         widthAnimator?.cancel()
         try {
             unregisterReceiver(batteryReceiver)
@@ -244,7 +282,9 @@ class OverlayService : Service(), IslandBus.Listener {
         layoutCharging = rootView.findViewById(R.id.layoutCharging)
         layoutExpanded = rootView.findViewById(R.id.layoutExpanded)
         layoutMediaControls = rootView.findViewById(R.id.layoutMediaControls)
+        layoutMediaSeek = rootView.findViewById(R.id.layoutMediaSeek)
         layoutNotifActions = rootView.findViewById(R.id.layoutNotifActions)
+        layoutReplyInput = rootView.findViewById(R.id.layoutReplyInput)
         layoutEqualizer = rootView.findViewById(R.id.layoutEqualizer)
         layoutPageDots = rootView.findViewById(R.id.layoutPageDots)
         vinylCompactContainer = rootView.findViewById(R.id.vinylCompactContainer)
@@ -265,8 +305,13 @@ class OverlayService : Service(), IslandBus.Listener {
         tvExpandedHeader = rootView.findViewById(R.id.tvExpandedHeader)
         tvExpandedTitle = rootView.findViewById(R.id.tvExpandedTitle)
         tvExpandedSubtitle = rootView.findViewById(R.id.tvExpandedSubtitle)
+        btnReplyNotif = rootView.findViewById(R.id.btnReplyNotif)
+        etQuickReply = rootView.findViewById(R.id.etQuickReply)
+        btnSendReply = rootView.findViewById(R.id.btnSendReply)
         btnPlayPause = rootView.findViewById(R.id.btnPlayPause)
-        progressMedia = rootView.findViewById(R.id.progressMedia)
+        seekBarMedia = rootView.findViewById(R.id.seekBarMedia)
+        tvMediaElapsed = rootView.findViewById(R.id.tvMediaElapsed)
+        tvMediaDuration = rootView.findViewById(R.id.tvMediaDuration)
 
         eqBar1 = rootView.findViewById(R.id.eqBar1)
         eqBar2 = rootView.findViewById(R.id.eqBar2)
@@ -308,12 +353,33 @@ class OverlayService : Service(), IslandBus.Listener {
             setColor(Color.parseColor("#30D158"))
         }
 
+        btnReplyNotif.background = createPillDrawable("#1E2E22", "#30D158")
         btnOpenNotif.background = createPillDrawable("#262629", "#3A3A3C")
         btnClose.background = createPillDrawable("#1A1A1C", "#2C2C2E")
+        etQuickReply.background = createPillDrawable("#1C1C1E", "#3A3A3C")
+        btnSendReply.background = createPillDrawable("#30D158", "#30D158")
 
         applyNeutralCapsuleBackground()
         attachToWindow()
         setupGestureControls()
+        setupSeekBarListener()
+
+        btnReplyNotif.setOnClickListener {
+            showInlineReply()
+        }
+
+        btnSendReply.setOnClickListener {
+            sendQuickReply()
+        }
+
+        etQuickReply.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_SEND) {
+                sendQuickReply()
+                true
+            } else {
+                false
+            }
+        }
 
         btnOpenNotif.setOnClickListener {
             openActiveItem()
@@ -329,6 +395,97 @@ class OverlayService : Service(), IslandBus.Listener {
         btnPrev.setOnClickListener { IslandBus.skipPrevious() }
 
         updateCompactState(animate = false)
+    }
+
+    private fun setupSeekBarListener() {
+        seekBarMedia.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (fromUser) {
+                    val duration = IslandBus.currentMedia?.durationMs ?: 0L
+                    if (duration > 0L) {
+                        val previewMs = (progress * duration) / 1000L
+                        tvMediaElapsed.text = formatTimeMs(previewMs)
+                    }
+                }
+            }
+
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {
+                isUserSeeking = true
+            }
+
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {
+                val duration = IslandBus.currentMedia?.durationMs ?: 0L
+                val progress = seekBar?.progress ?: 0
+                if (duration > 0L) {
+                    val targetMs = (progress * duration) / 1000L
+                    IslandBus.seekTo(targetMs)
+                }
+                isUserSeeking = false
+            }
+        })
+    }
+
+    private fun setKeyboardFocusable(focusable: Boolean) {
+        if (!::rootView.isInitialized || !rootView.isAttachedToWindow) return
+        if (focusable) {
+            params.flags = params.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv()
+        } else {
+            params.flags = params.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+        }
+        try {
+            windowManager.updateViewLayout(rootView, params)
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun showInlineReply() {
+        handler.removeCallbacks(autoCollapseRunnable)
+        layoutNotifActions.visibility = View.GONE
+        layoutReplyInput.visibility = View.VISIBLE
+        etQuickReply.setText("")
+
+        setKeyboardFocusable(true)
+        handler.postDelayed({
+            etQuickReply.requestFocus()
+            val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+            imm.showSoftInput(etQuickReply, InputMethodManager.SHOW_IMPLICIT)
+        }, 70L)
+    }
+
+    private fun hideInlineReply() {
+        if (::etQuickReply.isInitialized) {
+            val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+            imm.hideSoftInputFromWindow(etQuickReply.windowToken, 0)
+            etQuickReply.clearFocus()
+        }
+        if (::layoutReplyInput.isInitialized) {
+            layoutReplyInput.visibility = View.GONE
+        }
+        setKeyboardFocusable(false)
+    }
+
+    private fun sendQuickReply() {
+        val text = etQuickReply.text.toString().trim()
+        if (text.isEmpty()) return
+
+        val items = getCarouselItems()
+        val item = items.getOrNull(currentPageIndex)
+        if (item is CarouselItem.Notif && item.payload.replyAction != null && item.payload.remoteInput != null) {
+            try {
+                val intent = Intent()
+                val bundle = Bundle().apply {
+                    putCharSequence(item.payload.remoteInput.resultKey, text)
+                }
+                RemoteInput.addResultsToIntent(arrayOf(item.payload.remoteInput), intent, bundle)
+                item.payload.replyAction.actionIntent.send(this, 0, intent)
+            } catch (_: Exception) {
+            }
+            hideInlineReply()
+            IslandBus.removeNotification(item.payload)
+            collapseCapsule()
+        } else {
+            hideInlineReply()
+        }
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -388,13 +545,10 @@ class OverlayService : Service(), IslandBus.Listener {
                         return@setOnTouchListener true
                     }
 
-                    // Mode melebar (Expanded)
                     if (dy < -swipeThreshold && abs(dy) > abs(dx)) {
-                        // Geser ke atas -> Hapus notifikasi tanpa membuka aplikasi
                         handler.removeCallbacks(autoCollapseRunnable)
                         dismissCurrentCarouselItem()
                     } else if (abs(dx) > swipeThreshold && abs(dx) > abs(dy)) {
-                        // Geser kiri / kanan -> Pilih notifikasi / kartu berikutnya
                         handler.removeCallbacks(autoCollapseRunnable)
                         val items = getCarouselItems()
                         if (items.size > 1) {
@@ -430,6 +584,7 @@ class OverlayService : Service(), IslandBus.Listener {
         val items = getCarouselItems()
         val item = items.getOrNull(currentPageIndex)
         handler.removeCallbacks(autoCollapseRunnable)
+        hideInlineReply()
 
         when (item) {
             is CarouselItem.Notif -> {
@@ -451,6 +606,7 @@ class OverlayService : Service(), IslandBus.Listener {
     private fun dismissCurrentCarouselItem() {
         val items = getCarouselItems()
         val item = items.getOrNull(currentPageIndex)
+        hideInlineReply()
 
         layoutExpanded.animate()
             .translationY(-dpToPx(44).toFloat())
@@ -490,6 +646,7 @@ class OverlayService : Service(), IslandBus.Listener {
             collapseCapsule()
             return
         }
+        hideInlineReply()
         currentPageIndex = currentPageIndex.coerceIn(0, items.lastIndex)
         val item = items[currentPageIndex]
 
@@ -511,6 +668,7 @@ class OverlayService : Service(), IslandBus.Listener {
 
         when (item) {
             is CarouselItem.Notif -> {
+                handler.removeCallbacks(mediaProgressRunnable)
                 val payload = item.payload
                 ivExpandedIcon.rotation = 0f
                 viewExpandedVinylHole.visibility = View.GONE
@@ -546,13 +704,22 @@ class OverlayService : Service(), IslandBus.Listener {
 
                 tvExpandedSubtitle.text = payload.text
                 layoutNotifActions.visibility = View.VISIBLE
+                btnReplyNotif.visibility =
+                    if (payload.replyAction != null && payload.remoteInput != null) {
+                        View.VISIBLE
+                    } else {
+                        View.GONE
+                    }
                 layoutMediaControls.visibility = View.GONE
-                progressMedia.visibility = View.GONE
+                layoutMediaSeek.visibility = View.GONE
                 syncVinylSpin(false)
             }
 
             is CarouselItem.Media -> {
                 val media = item.payload
+                val accentColor = extractDominantColor(media.albumArt)
+                applyAdaptiveMediaColors(accentColor)
+
                 ivExpandedIcon.rotation = ivCompactLeft.rotation
                 if (media.albumArt != null) {
                     ivExpandedIcon.setImageBitmap(media.albumArt)
@@ -571,12 +738,12 @@ class OverlayService : Service(), IslandBus.Listener {
                     if (media.isPlaying) R.drawable.ic_pause else R.drawable.ic_play
                 )
 
-                if (media.durationMs > 0) {
-                    progressMedia.visibility = View.VISIBLE
-                    val pct = ((media.positionMs * 100) / media.durationMs).toInt().coerceIn(0, 100)
-                    progressMedia.progress = pct
+                handler.removeCallbacks(mediaProgressRunnable)
+                if (media.durationMs > 0L) {
+                    layoutMediaSeek.visibility = View.VISIBLE
+                    handler.post(mediaProgressRunnable)
                 } else {
-                    progressMedia.visibility = View.GONE
+                    layoutMediaSeek.visibility = View.GONE
                 }
                 syncVinylSpin(media.isPlaying)
             }
@@ -611,6 +778,68 @@ class OverlayService : Service(), IslandBus.Listener {
             }
             layoutPageDots.addView(dot)
         }
+    }
+
+    private fun extractDominantColor(bitmap: Bitmap?): Int {
+        val defaultGreen = Color.parseColor("#1DB954")
+        if (bitmap == null) return defaultGreen
+        return try {
+            val scaled = Bitmap.createScaledBitmap(bitmap, 24, 24, true)
+            var bestColor = defaultGreen
+            var bestScore = 0f
+            val hsv = FloatArray(3)
+            for (x in 0 until scaled.width) {
+                for (y in 0 until scaled.height) {
+                    val pixel = scaled.getPixel(x, y)
+                    if (Color.alpha(pixel) < 200) continue
+                    Color.colorToHSV(pixel, hsv)
+                    val sat = hsv[1]
+                    val brightness = hsv[2]
+                    if (brightness in 0.28f..0.96f && sat > 0.28f) {
+                        val score = sat * brightness
+                        if (score > bestScore) {
+                            bestScore = score
+                            bestColor = pixel
+                        }
+                    }
+                }
+            }
+            bestColor
+        } catch (_: Exception) {
+            defaultGreen
+        }
+    }
+
+    private fun lightenColor(color: Int): Int {
+        val hsv = FloatArray(3)
+        Color.colorToHSV(color, hsv)
+        hsv[1] = (hsv[1] * 0.72f).coerceIn(0f, 1f)
+        hsv[2] = (hsv[2] * 1.25f).coerceIn(0f, 1f)
+        return Color.HSVToColor(hsv)
+    }
+
+    private fun applyAdaptiveMediaColors(accentColor: Int) {
+        eqBar1.setBackgroundColor(accentColor)
+        eqBar2.setBackgroundColor(lightenColor(accentColor))
+        eqBar3.setBackgroundColor(accentColor)
+        seekBarMedia.progressTintList = ColorStateList.valueOf(accentColor)
+        seekBarMedia.thumbTintList = ColorStateList.valueOf(accentColor)
+    }
+
+    private fun computeCurrentPositionMs(media: MediaPayload): Long {
+        if (!media.isPlaying || media.playbackUpdateTimeMs <= 0L) {
+            return media.positionMs.coerceIn(0L, media.durationMs)
+        }
+        val elapsed = (SystemClock.elapsedRealtime() - media.playbackUpdateTimeMs).coerceAtLeast(0L)
+        val estimated = media.positionMs + (elapsed * media.playbackSpeed).toLong()
+        return estimated.coerceIn(0L, media.durationMs)
+    }
+
+    private fun formatTimeMs(ms: Long): String {
+        val totalSec = (ms / 1000L).coerceAtLeast(0L)
+        val mins = totalSec / 60L
+        val secs = totalSec % 60L
+        return String.format("%d:%02d", mins, secs)
     }
 
     private fun applyCircleCrop(view: View) {
@@ -697,6 +926,8 @@ class OverlayService : Service(), IslandBus.Listener {
         handler.removeCallbacks(autoCollapseRunnable)
         handler.removeCallbacks(eqRunnable)
         handler.removeCallbacks(vinylRunnable)
+        handler.removeCallbacks(mediaProgressRunnable)
+        hideInlineReply()
 
         showingChargingPopup = true
         isExpanded = false
@@ -787,6 +1018,8 @@ class OverlayService : Service(), IslandBus.Listener {
         if (orientation == Configuration.ORIENTATION_LANDSCAPE) {
             handler.removeCallbacks(autoCollapseRunnable)
             handler.removeCallbacks(autoHideChargingRunnable)
+            handler.removeCallbacks(mediaProgressRunnable)
+            hideInlineReply()
             showingChargingPopup = false
             if (isExpanded) {
                 isExpanded = false
@@ -859,6 +1092,8 @@ class OverlayService : Service(), IslandBus.Listener {
         if (isExpanded && items.getOrNull(currentPageIndex) is CarouselItem.Media) {
             ivCompactLeft.rotation = ivExpandedIcon.rotation
         }
+        hideInlineReply()
+        handler.removeCallbacks(mediaProgressRunnable)
         isExpanded = false
         layoutExpanded.translationX = 0f
         layoutExpanded.translationY = 0f
@@ -907,6 +1142,7 @@ class OverlayService : Service(), IslandBus.Listener {
         } else if (media != null) {
             vinylCompactContainer.visibility = View.VISIBLE
             tvCompactBadge.visibility = View.GONE
+            applyAdaptiveMediaColors(extractDominantColor(media.albumArt))
 
             if (media.albumArt != null) {
                 ivCompactLeft.setImageBitmap(media.albumArt)
