@@ -58,7 +58,23 @@
             android:layout_marginBottom="12dp"
             android:text="Buka Akses Notifikasi" />
 
-        <!-- IZIN 3: MIUI AUTOSTART -->
+        <!-- IZIN 3: ATAS STATUS BAR (AKSESIBILITAS) -->
+        <TextView
+            android:id="@+id/tvStatusAcc"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="3. Tampil di Atas Status Bar: Belum Aktif"
+            android:textColor="#FF8A80"
+            android:textSize="14sp" />
+
+        <Button
+            android:id="@+id/btnPermAcc"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="12dp"
+            android:text="Aktifkan Layer Atas Status Bar" />
+
+        <!-- IZIN 4: MIUI AUTOSTART -->
         <Button
             android:id="@+id/btnPermMiui"
             android:layout_width="match_parent"
@@ -123,7 +139,7 @@
             android:id="@+id/tvWidth"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Lebar Kapsul Ringkas: 136 dp"
+            android:text="Lebar Kapsul Ringkas: 146 dp"
             android:textColor="#CCCCCC" />
 
         <SeekBar
@@ -132,7 +148,7 @@
             android:layout_height="wrap_content"
             android:layout_marginBottom="20dp"
             android:max="240"
-            android:progress="136" />
+            android:progress="146" />
 
         <Button
             android:id="@+id/btnTestNotif"
