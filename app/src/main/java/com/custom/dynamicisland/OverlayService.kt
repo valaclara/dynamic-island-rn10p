@@ -1,26 +1,32 @@
 package com.custom.dynamicisland
 
+import android.animation.ValueAnimator
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.graphics.Outline
 import android.graphics.PixelFormat
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
-import android.transition.TransitionManager
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewOutlineProvider
 import android.view.WindowManager
+import android.view.animation.DecelerateInterpolator
+import android.view.animation.OvershootInterpolator
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.core.app.NotificationCompat
+import kotlin.random.Random
 
 class OverlayService : Service(), IslandBus.Listener {
 
@@ -32,23 +38,45 @@ class OverlayService : Service(), IslandBus.Listener {
     private lateinit var layoutCompact: LinearLayout
     private lateinit var layoutExpanded: LinearLayout
     private lateinit var layoutMediaControls: LinearLayout
+    private lateinit var layoutEqualizer: LinearLayout
 
     private lateinit var ivCompactLeft: ImageView
-    private lateinit var ivCompactRight: ImageView
     private lateinit var ivExpandedIcon: ImageView
     private lateinit var tvExpandedTitle: TextView
     private lateinit var tvExpandedSubtitle: TextView
     private lateinit var btnPlayPause: ImageView
+    private lateinit var progressMedia: ProgressBar
+
+    private lateinit var eqBar1: View
+    private lateinit var eqBar2: View
+    private lateinit var eqBar3: View
 
     private val handler = Handler(Looper.getMainLooper())
     private var isExpanded = false
     private var activeNotifIntent: PendingIntent? = null
     private var showingNotifPopup = false
+    private var widthAnimator: ValueAnimator? = null
 
     private val autoCollapseRunnable = Runnable {
         showingNotifPopup = false
         activeNotifIntent = null
         collapseCapsule()
+    }
+
+    private val eqRunnable = object : Runnable {
+        override fun run() {
+            val media = IslandBus.currentMedia
+            if (media != null && media.isPlaying && !isExpanded) {
+                eqBar1.animate().scaleY(Random.nextFloat() * 0.75f + 0.25f).setDuration(150).start()
+                eqBar2.animate().scaleY(Random.nextFloat() * 0.85f + 0.15f).setDuration(150).start()
+                eqBar3.animate().scaleY(Random.nextFloat() * 0.75f + 0.25f).setDuration(150).start()
+                handler.postDelayed(this, 170L)
+            } else {
+                eqBar1.scaleY = 0.35f
+                eqBar2.scaleY = 0.35f
+                eqBar3.scaleY = 0.35f
+            }
+        }
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -65,6 +93,8 @@ class OverlayService : Service(), IslandBus.Listener {
         super.onDestroy()
         IslandBus.listener = null
         handler.removeCallbacks(autoCollapseRunnable)
+        handler.removeCallbacks(eqRunnable)
+        widthAnimator?.cancel()
         if (::rootView.isInitialized) {
             windowManager.removeView(rootView)
         }
@@ -97,13 +127,21 @@ class OverlayService : Service(), IslandBus.Listener {
         layoutCompact = rootView.findViewById(R.id.layoutCompact)
         layoutExpanded = rootView.findViewById(R.id.layoutExpanded)
         layoutMediaControls = rootView.findViewById(R.id.layoutMediaControls)
+        layoutEqualizer = rootView.findViewById(R.id.layoutEqualizer)
 
         ivCompactLeft = rootView.findViewById(R.id.ivCompactLeft)
-        ivCompactRight = rootView.findViewById(R.id.ivCompactRight)
         ivExpandedIcon = rootView.findViewById(R.id.ivExpandedIcon)
         tvExpandedTitle = rootView.findViewById(R.id.tvExpandedTitle)
         tvExpandedSubtitle = rootView.findViewById(R.id.tvExpandedSubtitle)
         btnPlayPause = rootView.findViewById(R.id.btnPlayPause)
+        progressMedia = rootView.findViewById(R.id.progressMedia)
+
+        eqBar1 = rootView.findViewById(R.id.eqBar1)
+        eqBar2 = rootView.findViewById(R.id.eqBar2)
+        eqBar3 = rootView.findViewById(R.id.eqBar3)
+
+        applyRoundedCorners(ivCompactLeft, 10f)
+        applyRoundedCorners(ivExpandedIcon, 12f)
 
         val btnClose: ImageView = rootView.findViewById(R.id.btnCloseCapsule)
         val btnPrev: ImageView = rootView.findViewById(R.id.btnPrev)
@@ -151,19 +189,46 @@ class OverlayService : Service(), IslandBus.Listener {
         btnNext.setOnClickListener { IslandBus.skipNext() }
         btnPrev.setOnClickListener { IslandBus.skipPrevious() }
 
-        updateIdleVisibility()
+        updateCompactState(animate = false)
+    }
+
+    private fun applyRoundedCorners(view: View, radiusDp: Float) {
+        view.outlineProvider = object : ViewOutlineProvider() {
+            override fun getOutline(v: View, outline: Outline) {
+                val r = TypedValue.applyDimension(
+                    TypedValue.COMPLEX_UNIT_DIP,
+                    radiusDp,
+                    resources.displayMetrics
+                )
+                outline.setRoundRect(0, 0, v.width, v.height, r)
+            }
+        }
+        view.clipToOutline = true
+    }
+
+    private fun animateCapsuleWidth(targetWidthPx: Int, bounce: Boolean) {
+        widthAnimator?.cancel()
+        val startWidth = capsuleContainer.width.takeIf { it > 0 } ?: capsuleContainer.layoutParams.width
+        widthAnimator = ValueAnimator.ofInt(startWidth, targetWidthPx).apply {
+            duration = if (bounce) 360L else 240L
+            interpolator = if (bounce) OvershootInterpolator(1.05f) else DecelerateInterpolator()
+            addUpdateListener { anim ->
+                capsuleContainer.layoutParams.width = anim.animatedValue as Int
+                capsuleContainer.requestLayout()
+            }
+            start()
+        }
     }
 
     private fun applyCalibration() {
         val prefs = getSharedPreferences("island_prefs", Context.MODE_PRIVATE)
         val posY = prefs.getInt("pos_y", 10)
         val posX = prefs.getInt("pos_x", 0)
-        val widthDp = prefs.getInt("width_dp", 136)
 
         params.y = posY
         params.x = posX
         if (!isExpanded) {
-            capsuleContainer.layoutParams.width = dpToPx(widthDp)
+            updateCompactState(animate = false)
         }
         if (rootView.isAttachedToWindow) {
             windowManager.updateViewLayout(rootView, params)
@@ -175,57 +240,92 @@ class OverlayService : Service(), IslandBus.Listener {
         if (!showingNotifPopup && media == null) return
 
         isExpanded = true
-        TransitionManager.beginDelayedTransition(rootView as ViewGroup)
+        handler.removeCallbacks(eqRunnable)
 
         val screenWidth = resources.displayMetrics.widthPixels
-        capsuleContainer.layoutParams.width = (screenWidth * 0.90).toInt()
-        capsuleContainer.layoutParams.height = ViewGroup.LayoutParams.WRAP_CONTENT
+        val targetW = (screenWidth * 0.92).toInt()
 
         layoutCompact.visibility = View.GONE
         layoutExpanded.visibility = View.VISIBLE
+        layoutExpanded.alpha = 0f
+        layoutExpanded.animate().alpha(1f).setDuration(220L).start()
+
+        capsuleContainer.layoutParams.height = ViewGroup.LayoutParams.WRAP_CONTENT
+        animateCapsuleWidth(targetW, bounce = true)
 
         if (!showingNotifPopup && media != null) {
-            ivExpandedIcon.setImageResource(R.drawable.ic_music)
+            if (media.albumArt != null) {
+                ivExpandedIcon.setImageBitmap(media.albumArt)
+            } else {
+                ivExpandedIcon.setImageResource(R.drawable.ic_music)
+            }
             tvExpandedTitle.text = media.title
             tvExpandedSubtitle.text = media.artist.ifEmpty { "Pemutar Musik" }
             layoutMediaControls.visibility = View.VISIBLE
             btnPlayPause.setImageResource(
                 if (media.isPlaying) R.drawable.ic_pause else R.drawable.ic_play
             )
+
+            if (media.durationMs > 0) {
+                progressMedia.visibility = View.VISIBLE
+                val pct = ((media.positionMs * 100) / media.durationMs).toInt().coerceIn(0, 100)
+                progressMedia.progress = pct
+            } else {
+                progressMedia.visibility = View.GONE
+            }
         }
-        capsuleContainer.requestLayout()
     }
 
     private fun collapseCapsule() {
         isExpanded = false
-        TransitionManager.beginDelayedTransition(rootView as ViewGroup)
-
-        val prefs = getSharedPreferences("island_prefs", Context.MODE_PRIVATE)
-        val widthDp = prefs.getInt("width_dp", 136)
-
-        capsuleContainer.layoutParams.width = dpToPx(widthDp)
-        capsuleContainer.layoutParams.height = dpToPx(34)
-
         layoutExpanded.visibility = View.GONE
         layoutCompact.visibility = View.VISIBLE
-        capsuleContainer.requestLayout()
-        updateIdleVisibility()
+        capsuleContainer.layoutParams.height = dpToPx(30)
+        updateCompactState(animate = true)
     }
 
-    private fun updateIdleVisibility() {
+    private fun updateCompactState(animate: Boolean) {
+        val prefs = getSharedPreferences("island_prefs", Context.MODE_PRIVATE)
+        val activeWidthDp = prefs.getInt("width_dp", 146)
         val media = IslandBus.currentMedia
+
         if (showingNotifPopup || media != null) {
-            rootView.visibility = View.VISIBLE
-            ivCompactLeft.setImageResource(
-                if (showingNotifPopup) R.drawable.ic_notif else R.drawable.ic_music
-            )
-            ivCompactRight.visibility =
-                if (media != null && media.isPlaying) View.VISIBLE else View.INVISIBLE
-            ivCompactRight.setImageResource(R.drawable.ic_music)
+            // MODE AKTIF: Melebar rapi di kiri-kanan lubang kamera
+            ivCompactLeft.visibility = View.VISIBLE
+            if (!showingNotifPopup && media?.albumArt != null) {
+                ivCompactLeft.setImageBitmap(media.albumArt)
+            } else {
+                ivCompactLeft.setImageResource(
+                    if (showingNotifPopup) R.drawable.ic_notif else R.drawable.ic_music
+                )
+            }
+
+            layoutEqualizer.visibility = if (!showingNotifPopup && media != null) View.VISIBLE else View.GONE
+            handler.removeCallbacks(eqRunnable)
+            if (media != null && media.isPlaying) {
+                handler.post(eqRunnable)
+            }
+
+            val targetW = dpToPx(activeWidthDp)
+            if (animate) {
+                animateCapsuleWidth(targetW, bounce = true)
+            } else {
+                capsuleContainer.layoutParams.width = targetW
+                capsuleContainer.requestLayout()
+            }
         } else {
-            rootView.visibility = View.VISIBLE
-            ivCompactLeft.setImageResource(R.drawable.ic_island_logo)
-            ivCompactRight.visibility = View.INVISIBLE
+            // MODE IDLE: Menyusut pas menutupi lubang kamera depan tanpa ikon putih
+            ivCompactLeft.visibility = View.GONE
+            layoutEqualizer.visibility = View.GONE
+            handler.removeCallbacks(eqRunnable)
+
+            val idleW = dpToPx(38)
+            if (animate) {
+                animateCapsuleWidth(idleW, bounce = false)
+            } else {
+                capsuleContainer.layoutParams.width = idleW
+                capsuleContainer.requestLayout()
+            }
         }
     }
 
@@ -235,10 +335,17 @@ class OverlayService : Service(), IslandBus.Listener {
             showingNotifPopup = true
             activeNotifIntent = payload.contentIntent
 
-            ivExpandedIcon.setImageResource(R.drawable.ic_notif)
+            val iconToShow = payload.avatarIcon ?: payload.appIcon
+            if (iconToShow != null) {
+                ivExpandedIcon.setImageDrawable(iconToShow)
+            } else {
+                ivExpandedIcon.setImageResource(R.drawable.ic_notif)
+            }
+
             tvExpandedTitle.text = payload.title
             tvExpandedSubtitle.text = payload.text
             layoutMediaControls.visibility = View.GONE
+            progressMedia.visibility = View.GONE
 
             expandCapsule()
             handler.postDelayed(autoCollapseRunnable, 4500L)
@@ -249,17 +356,26 @@ class OverlayService : Service(), IslandBus.Listener {
         handler.post {
             if (!showingNotifPopup) {
                 if (payload != null && isExpanded) {
-                    ivExpandedIcon.setImageResource(R.drawable.ic_music)
+                    if (payload.albumArt != null) {
+                        ivExpandedIcon.setImageBitmap(payload.albumArt)
+                    } else {
+                        ivExpandedIcon.setImageResource(R.drawable.ic_music)
+                    }
                     tvExpandedTitle.text = payload.title
                     tvExpandedSubtitle.text = payload.artist.ifEmpty { "Pemutar Musik" }
                     layoutMediaControls.visibility = View.VISIBLE
                     btnPlayPause.setImageResource(
                         if (payload.isPlaying) R.drawable.ic_pause else R.drawable.ic_play
                     )
+                    if (payload.durationMs > 0) {
+                        progressMedia.visibility = View.VISIBLE
+                        val pct = ((payload.positionMs * 100) / payload.durationMs).toInt().coerceIn(0, 100)
+                        progressMedia.progress = pct
+                    }
                 } else if (payload == null && isExpanded) {
                     collapseCapsule()
                 } else {
-                    updateIdleVisibility()
+                    updateCompactState(animate = true)
                 }
             }
         }
