@@ -1,6 +1,8 @@
 package com.custom.dynamicisland
 
+import android.app.Notification
 import android.app.PendingIntent
+import android.app.RemoteInput
 import android.graphics.Bitmap
 import android.graphics.drawable.Drawable
 import android.media.session.MediaController
@@ -13,7 +15,9 @@ data class NotifPayload(
     val appIcon: Drawable? = null,
     val avatarIcon: Drawable? = null,
     val appName: String? = null,
-    val key: String = "sim_${System.nanoTime()}"
+    val key: String = "sim_${System.nanoTime()}",
+    val replyAction: Notification.Action? = null,
+    val remoteInput: RemoteInput? = null
 )
 
 data class MediaPayload(
@@ -22,7 +26,9 @@ data class MediaPayload(
     val isPlaying: Boolean,
     val albumArt: Bitmap? = null,
     val durationMs: Long = 0L,
-    val positionMs: Long = 0L
+    val positionMs: Long = 0L,
+    val playbackUpdateTimeMs: Long = 0L,
+    val playbackSpeed: Float = 1f
 )
 
 object IslandBus {
@@ -85,6 +91,10 @@ object IslandBus {
 
     fun skipPrevious() {
         activeMediaController?.transportControls?.skipToPrevious()
+    }
+
+    fun seekTo(positionMs: Long) {
+        activeMediaController?.transportControls?.seekTo(positionMs)
     }
 
     fun openMediaPlayer() {
