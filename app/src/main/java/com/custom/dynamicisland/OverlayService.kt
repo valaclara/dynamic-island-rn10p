@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Outline
 import android.graphics.PixelFormat
+import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
@@ -95,8 +96,11 @@ class OverlayService : Service(), IslandBus.Listener {
         handler.removeCallbacks(autoCollapseRunnable)
         handler.removeCallbacks(eqRunnable)
         widthAnimator?.cancel()
-        if (::rootView.isInitialized) {
-            windowManager.removeView(rootView)
+        if (::rootView.isInitialized && rootView.isAttachedToWindow) {
+            try {
+                windowManager.removeView(rootView)
+            } catch (_: Exception) {
+            }
         }
     }
 
@@ -120,7 +124,6 @@ class OverlayService : Service(), IslandBus.Listener {
     }
 
     private fun setupOverlayView() {
-        windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         rootView = LayoutInflater.from(this).inflate(R.layout.layout_capsule, null)
 
         capsuleContainer = rootView.findViewById(R.id.capsuleContainer)
@@ -147,20 +150,7 @@ class OverlayService : Service(), IslandBus.Listener {
         val btnPrev: ImageView = rootView.findViewById(R.id.btnPrev)
         val btnNext: ImageView = rootView.findViewById(R.id.btnNext)
 
-        params = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-            PixelFormat.TRANSLUCENT
-        ).apply {
-            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-        }
-
-        applyCalibration()
-        windowManager.addView(rootView, params)
+        attachToWindow()
 
         capsuleContainer.setOnClickListener {
             if (!isExpanded) {
@@ -190,6 +180,47 @@ class OverlayService : Service(), IslandBus.Listener {
         btnPrev.setOnClickListener { IslandBus.skipPrevious() }
 
         updateCompactState(animate = false)
+    }
+
+    private fun attachToWindow() {
+        if (::rootView.isInitialized && rootView.isAttachedToWindow) {
+            try {
+                windowManager.removeView(rootView)
+            } catch (_: Exception) {
+            }
+        }
+
+        val accService = IslandAccessibilityService.instance
+        val targetContext: Context = accService ?: this
+        windowManager = targetContext.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+
+        val overlayType = if (accService != null) {
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
+        } else {
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+        }
+
+        params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            overlayType,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+        }
+
+        applyCalibration()
+        try {
+            windowManager.addView(rootView, params)
+        } catch (_: Exception) {
+        }
     }
 
     private fun applyRoundedCorners(view: View, radiusDp: Float) {
@@ -290,7 +321,6 @@ class OverlayService : Service(), IslandBus.Listener {
         val media = IslandBus.currentMedia
 
         if (showingNotifPopup || media != null) {
-            // MODE AKTIF: Melebar rapi di kiri-kanan lubang kamera
             ivCompactLeft.visibility = View.VISIBLE
             if (!showingNotifPopup && media?.albumArt != null) {
                 ivCompactLeft.setImageBitmap(media.albumArt)
@@ -314,7 +344,6 @@ class OverlayService : Service(), IslandBus.Listener {
                 capsuleContainer.requestLayout()
             }
         } else {
-            // MODE IDLE: Menyusut pas menutupi lubang kamera depan tanpa ikon putih
             ivCompactLeft.visibility = View.GONE
             layoutEqualizer.visibility = View.GONE
             handler.removeCallbacks(eqRunnable)
@@ -385,6 +414,12 @@ class OverlayService : Service(), IslandBus.Listener {
         handler.post {
             applyCalibration()
             capsuleContainer.requestLayout()
+        }
+    }
+
+    override fun onOverlayLayerChanged() {
+        handler.post {
+            attachToWindow()
         }
     }
 
