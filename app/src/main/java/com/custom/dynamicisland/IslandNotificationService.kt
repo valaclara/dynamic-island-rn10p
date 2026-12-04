@@ -1,17 +1,27 @@
 package com.custom.dynamicisland
 
 import android.app.Notification
+import android.app.Person
 import android.content.ComponentName
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.Drawable
 import android.media.MediaMetadata
 import android.media.session.MediaController
+import android.media.session.MediaSession
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
+import android.os.Build
+import android.os.Bundle
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 
 class IslandNotificationService : NotificationListenerService() {
+
+    companion object {
+        var instance: IslandNotificationService? = null
+    }
 
     private var mediaSessionManager: MediaSessionManager? = null
     private var trackedController: MediaController? = null
@@ -28,23 +38,25 @@ class IslandNotificationService : NotificationListenerService() {
 
     private val sessionsListener =
         MediaSessionManager.OnActiveSessionsChangedListener { controllers ->
-            bindFirstController(controllers)
+            bindBestController(controllers)
         }
 
     override fun onListenerConnected() {
         super.onListenerConnected()
+        instance = this
         try {
             mediaSessionManager =
                 getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
             val component = ComponentName(this, IslandNotificationService::class.java)
             mediaSessionManager?.addOnActiveSessionsChangedListener(sessionsListener, component)
-            bindFirstController(mediaSessionManager?.getActiveSessions(component))
+            refreshActiveSessions()
         } catch (_: SecurityException) {
         }
     }
 
     override fun onListenerDisconnected() {
         super.onListenerDisconnected()
+        instance = null
         try {
             mediaSessionManager?.removeOnActiveSessionsChangedListener(sessionsListener)
             trackedController?.unregisterCallback(mediaCallback)
@@ -52,15 +64,38 @@ class IslandNotificationService : NotificationListenerService() {
         }
     }
 
-    private fun bindFirstController(controllers: List<MediaController>?) {
-        trackedController?.unregisterCallback(mediaCallback)
-        val first = controllers?.firstOrNull()
-        trackedController = first
-        IslandBus.activeMediaController = first
+    fun refreshActiveSessions() {
+        try {
+            val component = ComponentName(this, IslandNotificationService::class.java)
+            bindBestController(mediaSessionManager?.getActiveSessions(component))
+        } catch (_: Exception) {
+        }
+    }
 
-        if (first != null) {
-            first.registerCallback(mediaCallback)
-            pushMediaUpdate(first)
+    private fun bindBestController(controllers: List<MediaController>?) {
+        val best = controllers?.firstOrNull {
+            it.playbackState?.state == PlaybackState.STATE_PLAYING
+        } ?: controllers?.firstOrNull {
+            val s = it.playbackState?.state
+            s != null && s != PlaybackState.STATE_STOPPED && s != PlaybackState.STATE_NONE
+        } ?: controllers?.firstOrNull()
+
+        bindController(best)
+    }
+
+    private fun bindController(controller: MediaController?) {
+        if (controller != null && trackedController?.sessionToken == controller.sessionToken) {
+            pushMediaUpdate(trackedController)
+            return
+        }
+
+        trackedController?.unregisterCallback(mediaCallback)
+        trackedController = controller
+        IslandBus.activeMediaController = controller
+
+        if (controller != null) {
+            controller.registerCallback(mediaCallback)
+            pushMediaUpdate(controller)
         } else {
             IslandBus.updateMedia(null)
         }
@@ -77,6 +112,7 @@ class IslandNotificationService : NotificationListenerService() {
         val duration = meta?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L
 
         val rawArt = meta?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
+            ?: meta?.getBitmap(MediaMetadata.METADATA_KEY_ART)
             ?: meta?.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
         val albumArt = rawArt?.let {
             try {
@@ -107,12 +143,25 @@ class IslandNotificationService : NotificationListenerService() {
         }
     }
 
+    @Suppress("DEPRECATION")
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         if (sbn == null) return
         if (sbn.packageName == packageName) return
-        if (sbn.isOngoing) return
 
         val extras = sbn.notification?.extras ?: return
+
+        // Tangkap sesi pemutar musik dari notifikasi MediaStyle sebelum filter isOngoing
+        val mediaToken = extras.getParcelable<MediaSession.Token>(Notification.EXTRA_MEDIA_SESSION)
+        if (mediaToken != null) {
+            try {
+                bindController(MediaController(this, mediaToken))
+            } catch (_: Exception) {
+            }
+            return
+        }
+
+        if (sbn.isOngoing) return
+
         val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim()
         val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim()
 
@@ -130,11 +179,7 @@ class IslandNotificationService : NotificationListenerService() {
                 null
             }
 
-            val avatar = try {
-                sbn.notification.getLargeIcon()?.loadDrawable(this)
-            } catch (_: Exception) {
-                null
-            }
+            val avatar = extractAvatarDrawable(sbn, extras)
 
             IslandBus.postNotification(
                 NotifPayload(
@@ -147,5 +192,56 @@ class IslandNotificationService : NotificationListenerService() {
                 )
             )
         }
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onNotificationRemoved(sbn: StatusBarNotification?) {
+        if (sbn == null) return
+        val extras = sbn.notification?.extras ?: return
+        val mediaToken = extras.getParcelable<MediaSession.Token>(Notification.EXTRA_MEDIA_SESSION)
+        if (mediaToken != null && trackedController?.sessionToken == mediaToken) {
+            refreshActiveSessions()
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun extractAvatarDrawable(sbn: StatusBarNotification, extras: Bundle): Drawable? {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val messages = extras.getParcelableArray(Notification.EXTRA_MESSAGES)
+            if (!messages.isNullOrEmpty()) {
+                for (i in messages.indices.reversed()) {
+                    val bundle = messages[i] as? Bundle ?: continue
+                    val person = bundle.getParcelable<Person>("sender_person")
+                    val iconDrawable = try {
+                        person?.icon?.loadDrawable(this)
+                    } catch (_: Exception) {
+                        null
+                    }
+                    if (iconDrawable != null) return iconDrawable
+                }
+            }
+
+            val messagingPerson = extras.getParcelable<Person>(Notification.EXTRA_MESSAGING_PERSON)
+            val msgPersonDrawable = try {
+                messagingPerson?.icon?.loadDrawable(this)
+            } catch (_: Exception) {
+                null
+            }
+            if (msgPersonDrawable != null) return msgPersonDrawable
+        }
+
+        val largeIconDrawable = try {
+            sbn.notification.getLargeIcon()?.loadDrawable(this)
+        } catch (_: Exception) {
+            null
+        }
+        if (largeIconDrawable != null) return largeIconDrawable
+
+        val legacyBitmap = extras.getParcelable<Bitmap>(Notification.EXTRA_LARGE_ICON)
+        if (legacyBitmap != null) {
+            return BitmapDrawable(resources, legacyBitmap)
+        }
+
+        return null
     }
 }
