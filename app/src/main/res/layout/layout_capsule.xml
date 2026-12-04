@@ -93,6 +93,18 @@
             </LinearLayout>
         </LinearLayout>
 
+        <!-- TEKS LIVE ACTIVITY DI KANAN KAMERA (TIMER / NAVIGASI / PANGGILAN) -->
+            <TextView
+                android:id="@+id/tvCompactLive"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="#30D158"
+                android:textSize="11sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
+        
         <!-- MODE CHARGING (KIRI-KANAN PUNCH-HOLE ALA iOS) -->
         <LinearLayout
             android:id="@+id/layoutCharging"
