@@ -139,7 +139,9 @@ class IslandNotificationService : NotificationListenerService() {
                     isPlaying = isPlaying,
                     albumArt = albumArt,
                     durationMs = duration,
-                    positionMs = position
+                    positionMs = position,
+                    playbackUpdateTimeMs = playback?.lastPositionUpdateTime ?: SystemClock.elapsedRealtime(),
+                    playbackSpeed = playback?.playbackSpeed ?: 1f
                 )
             )
         }
@@ -182,6 +184,7 @@ class IslandNotificationService : NotificationListenerService() {
             }
 
             val avatar = extractAvatarDrawable(sbn, extras)
+            val replyPair = extractReplyAction(sbn.notification)
 
             IslandBus.postNotification(
                 NotifPayload(
@@ -191,7 +194,9 @@ class IslandNotificationService : NotificationListenerService() {
                     contentIntent = sbn.notification.contentIntent,
                     appIcon = appIcon,
                     avatarIcon = avatar,
-                    appName = appName
+                    appName = appName,
+                    replyAction = replyPair?.first,
+                    remoteInput = replyPair?.second
                 )
             )
         }
@@ -247,6 +252,15 @@ class IslandNotificationService : NotificationListenerService() {
             return BitmapDrawable(resources, legacyBitmap)
         }
 
+    private fun extractReplyAction(notification: Notification): Pair<Notification.Action, RemoteInput>? {
+        val actions = notification.actions ?: return null
+        for (action in actions) {
+            val inputs = action.remoteInputs ?: continue
+            for (input in inputs) {
+                if (input.allowFreeFormInput) {
+                    return Pair(action, input)
+                }
+            }
+        }
         return null
-    }
-}
+        }
