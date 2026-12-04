@@ -79,6 +79,63 @@
             </LinearLayout>
         </LinearLayout>
 
+        <!-- MODE CHARGING (KIRI-KANAN PUNCH-HOLE ALA iOS) -->
+        <LinearLayout
+            android:id="@+id/layoutCharging"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:visibility="gone">
+
+            <ImageView
+                android:id="@+id/ivChargingBolt"
+                android:layout_width="15dp"
+                android:layout_height="15dp"
+                android:layout_marginEnd="5dp" />
+
+            <TextView
+                android:id="@+id/tvChargingLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="Mengisi Daya"
+                android:textColor="#E5E5EA"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+
+            <!-- JARAK AMAN LUBANG KAMERA TENGAH -->
+            <View
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_minWidth="42dp"
+                android:layout_weight="1" />
+
+            <TextView
+                android:id="@+id/tvChargingPercent"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="6dp"
+                android:text="75%"
+                android:textColor="#30D158"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <FrameLayout
+                android:id="@+id/viewBatteryTrack"
+                android:layout_width="24dp"
+                android:layout_height="12dp"
+                android:padding="1.5dp">
+
+                <View
+                    android:id="@+id/viewBatteryFill"
+                    android:layout_width="16dp"
+                    android:layout_height="match_parent"
+                    android:layout_gravity="start|center_vertical" />
+            </FrameLayout>
+        </LinearLayout>
+
         <!-- MODE MELEBAR (EXPANDED CARD ALA iOS) -->
         <LinearLayout
             android:id="@+id/layoutExpanded"
