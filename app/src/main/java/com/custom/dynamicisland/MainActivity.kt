@@ -21,6 +21,7 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var tvStatusOverlay: TextView
     private lateinit var tvStatusNotif: TextView
+    private lateinit var tvStatusAcc: TextView
     private var isServiceRunning = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -29,9 +30,11 @@ class MainActivity : AppCompatActivity() {
 
         tvStatusOverlay = findViewById(R.id.tvStatusOverlay)
         tvStatusNotif = findViewById(R.id.tvStatusNotif)
+        tvStatusAcc = findViewById(R.id.tvStatusAcc)
 
         val btnPermOverlay: Button = findViewById(R.id.btnPermOverlay)
         val btnPermNotif: Button = findViewById(R.id.btnPermNotif)
+        val btnPermAcc: Button = findViewById(R.id.btnPermAcc)
         val btnPermMiui: Button = findViewById(R.id.btnPermMiui)
         val btnToggleService: Button = findViewById(R.id.btnToggleService)
         val btnTestNotif: Button = findViewById(R.id.btnTestNotif)
@@ -58,6 +61,10 @@ class MainActivity : AppCompatActivity() {
 
         btnPermNotif.setOnClickListener {
             startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+        }
+
+        btnPermAcc.setOnClickListener {
+            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         }
 
         btnPermMiui.setOnClickListener {
@@ -118,6 +125,11 @@ class MainActivity : AppCompatActivity() {
         tvStatusNotif.text =
             if (notifGranted) "2. Akses Notifikasi & Musik: Aktif" else "2. Akses Notifikasi & Musik: Belum Aktif"
         tvStatusNotif.setTextColor(if (notifGranted) 0xFF69F0AE.toInt() else 0xFFFF8A80.toInt())
+
+        val accGranted = IslandAccessibilityService.instance != null
+        tvStatusAcc.text =
+            if (accGranted) "3. Tampil di Atas Status Bar: Aktif" else "3. Tampil di Atas Status Bar: Belum Aktif"
+        tvStatusAcc.setTextColor(if (accGranted) 0xFF69F0AE.toInt() else 0xFFFF8A80.toInt())
     }
 
     private fun setupCalibrationSliders() {
@@ -132,7 +144,7 @@ class MainActivity : AppCompatActivity() {
 
         val savedY = prefs.getInt("pos_y", 10)
         val savedX = prefs.getInt("pos_x", 0)
-        val savedW = prefs.getInt("width_dp", 136)
+        val savedW = prefs.getInt("width_dp", 146)
 
         seekPosY.progress = savedY
         tvPosY.text = "Posisi Atas-Bawah (Y): $savedY px"
