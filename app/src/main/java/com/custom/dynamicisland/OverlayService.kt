@@ -128,9 +128,9 @@ class OverlayService : Service(), IslandBus.Listener {
             if (!isExpanded) {
                 expandCapsule()
             } else {
-                if (showingNotifIntent != null) {
+                if (activeNotifIntent != null) {
                     try {
-                        showingNotifIntent?.send()
+                        activeNotifIntent?.send()
                     } catch (_: Exception) {
                     }
                 } else {
@@ -223,7 +223,6 @@ class OverlayService : Service(), IslandBus.Listener {
                 if (media != null && media.isPlaying) View.VISIBLE else View.INVISIBLE
             ivCompactRight.setImageResource(R.drawable.ic_music)
         } else {
-            // Tetap tampil tipis menyatu dengan kamera saat idle
             rootView.visibility = View.VISIBLE
             ivCompactLeft.setImageResource(R.drawable.ic_island_logo)
             ivCompactRight.visibility = View.INVISIBLE
