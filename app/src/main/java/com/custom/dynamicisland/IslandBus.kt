@@ -11,7 +11,8 @@ data class NotifPayload(
     val text: String,
     val contentIntent: PendingIntent? = null,
     val appIcon: Drawable? = null,
-    val avatarIcon: Drawable? = null
+    val avatarIcon: Drawable? = null,
+    val appName: String? = null
 )
 
 data class MediaPayload(
