@@ -252,6 +252,9 @@ class IslandNotificationService : NotificationListenerService() {
             return BitmapDrawable(resources, legacyBitmap)
         }
 
+        return null
+    }
+
     private fun extractReplyAction(notification: Notification): Pair<Notification.Action, RemoteInput>? {
         val actions = notification.actions ?: return null
         for (action in actions) {
@@ -263,4 +266,5 @@ class IslandNotificationService : NotificationListenerService() {
             }
         }
         return null
-        }
+    }
+}
