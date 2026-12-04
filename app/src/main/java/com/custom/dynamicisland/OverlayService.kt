@@ -22,6 +22,7 @@ import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.media.AudioManager
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
@@ -70,6 +71,8 @@ class OverlayService : Service(), IslandBus.Listener {
     private lateinit var layoutMediaControls: LinearLayout
     private lateinit var layoutMediaSeek: LinearLayout
     private lateinit var layoutNotifActions: LinearLayout
+    private lateinit var layoutIncomingCallControls: LinearLayout
+    private lateinit var layoutActiveCallControls: LinearLayout
     private lateinit var layoutReplyInput: LinearLayout
     private lateinit var layoutEqualizer: LinearLayout
     private lateinit var layoutPageDots: LinearLayout
@@ -93,6 +96,10 @@ class OverlayService : Service(), IslandBus.Listener {
     private lateinit var tvExpandedTitle: TextView
     private lateinit var tvExpandedSubtitle: TextView
     private lateinit var btnReplyNotif: TextView
+    private lateinit var btnAcceptCall: ImageView
+    private lateinit var btnDeclineCall: ImageView
+    private lateinit var btnToggleCallAudio: ImageView
+    private lateinit var btnEndCall: ImageView
     private lateinit var etQuickReply: EditText
     private lateinit var btnSendReply: TextView
     private lateinit var btnPlayPause: ImageView
@@ -198,7 +205,7 @@ class OverlayService : Service(), IslandBus.Listener {
                 tvExpandedSubtitle.text = formatLiveExpandedDetail(live)
             }
 
-            if (live.type == LiveActivityType.TIMER || live.type == LiveActivityType.CALL) {
+            if (live.type == LiveActivityType.TIMER || live.type == LiveActivityType.ACTIVE_CALL) {
                 handler.postDelayed(this, 1000L)
             }
         }
@@ -312,6 +319,8 @@ class OverlayService : Service(), IslandBus.Listener {
         layoutMediaControls = rootView.findViewById(R.id.layoutMediaControls)
         layoutMediaSeek = rootView.findViewById(R.id.layoutMediaSeek)
         layoutNotifActions = rootView.findViewById(R.id.layoutNotifActions)
+        layoutIncomingCallControls = rootView.findViewById(R.id.layoutIncomingCallControls)
+        layoutActiveCallControls = rootView.findViewById(R.id.layoutActiveCallControls)
         layoutReplyInput = rootView.findViewById(R.id.layoutReplyInput)
         layoutEqualizer = rootView.findViewById(R.id.layoutEqualizer)
         layoutPageDots = rootView.findViewById(R.id.layoutPageDots)
@@ -335,6 +344,10 @@ class OverlayService : Service(), IslandBus.Listener {
         tvExpandedTitle = rootView.findViewById(R.id.tvExpandedTitle)
         tvExpandedSubtitle = rootView.findViewById(R.id.tvExpandedSubtitle)
         btnReplyNotif = rootView.findViewById(R.id.btnReplyNotif)
+        btnAcceptCall = rootView.findViewById(R.id.btnAcceptCall)
+        btnDeclineCall = rootView.findViewById(R.id.btnDeclineCall)
+        btnToggleCallAudio = rootView.findViewById(R.id.btnToggleCallAudio)
+        btnEndCall = rootView.findViewById(R.id.btnEndCall)
         etQuickReply = rootView.findViewById(R.id.etQuickReply)
         btnSendReply = rootView.findViewById(R.id.btnSendReply)
         btnPlayPause = rootView.findViewById(R.id.btnPlayPause)
@@ -382,6 +395,11 @@ class OverlayService : Service(), IslandBus.Listener {
             setColor(Color.parseColor("#30D158"))
         }
 
+        btnAcceptCall.background = createCircleButtonDrawable("#30D158")
+        btnDeclineCall.background = createCircleButtonDrawable("#FF453A")
+        btnToggleCallAudio.background = createCircleButtonDrawable("#2C2C2E")
+        btnEndCall.background = createCircleButtonDrawable("#FF453A")
+
         btnReplyNotif.background = createPillDrawable("#1E2E22", "#30D158")
         btnOpenNotif.background = createPillDrawable("#262629", "#3A3A3C")
         btnClose.background = createPillDrawable("#1A1A1C", "#2C2C2E")
@@ -392,6 +410,42 @@ class OverlayService : Service(), IslandBus.Listener {
         attachToWindow()
         setupGestureControls()
         setupSeekBarListener()
+
+        btnAcceptCall.setOnClickListener {
+            val live = IslandBus.currentLiveActivity
+            try {
+                (live?.acceptIntent ?: live?.contentIntent)?.send()
+            } catch (_: Exception) {
+            }
+            collapseCapsule()
+        }
+
+        btnDeclineCall.setOnClickListener {
+            val live = IslandBus.currentLiveActivity
+            try {
+                live?.declineIntent?.send()
+            } catch (_: Exception) {
+            }
+            IslandBus.clearLiveActivityByKey(live?.sourceKey.orEmpty())
+            collapseCapsule()
+        }
+
+        btnToggleCallAudio.setOnClickListener {
+            val am = getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+            if (am != null) {
+                am.isSpeakerphoneOn = !am.isSpeakerphoneOn
+            }
+        }
+
+        btnEndCall.setOnClickListener {
+            val live = IslandBus.currentLiveActivity
+            try {
+                (live?.declineIntent ?: live?.contentIntent)?.send()
+            } catch (_: Exception) {
+            }
+            IslandBus.clearLiveActivityByKey(live?.sourceKey.orEmpty())
+            collapseCapsule()
+        }
 
         btnReplyNotif.setOnClickListener {
             showInlineReply()
@@ -424,6 +478,13 @@ class OverlayService : Service(), IslandBus.Listener {
         btnPrev.setOnClickListener { IslandBus.skipPrevious() }
 
         updateCompactState(animate = false)
+    }
+
+    private fun createCircleButtonDrawable(colorHex: String): GradientDrawable {
+        return GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(Color.parseColor(colorHex))
+        }
     }
 
     private fun setupSeekBarListener() {
@@ -671,8 +732,17 @@ class OverlayService : Service(), IslandBus.Listener {
 
     private fun getCarouselItems(): List<CarouselItem> {
         val list = mutableListOf<CarouselItem>()
+        IslandBus.currentLiveActivity?.let {
+            if (it.type == LiveActivityType.INCOMING_CALL) {
+                list.add(CarouselItem.Live(it))
+            }
+        }
         IslandBus.notifQueue.forEach { list.add(CarouselItem.Notif(it)) }
-        IslandBus.currentLiveActivity?.let { list.add(CarouselItem.Live(it)) }
+        IslandBus.currentLiveActivity?.let {
+            if (it.type != LiveActivityType.INCOMING_CALL) {
+                list.add(CarouselItem.Live(it))
+            }
+        }
         IslandBus.currentMedia?.let { list.add(CarouselItem.Media(it)) }
         return list
     }
@@ -709,6 +779,8 @@ class OverlayService : Service(), IslandBus.Listener {
                 val payload = item.payload
                 ivExpandedIcon.rotation = 0f
                 viewExpandedVinylHole.visibility = View.GONE
+                layoutIncomingCallControls.visibility = View.GONE
+                layoutActiveCallControls.visibility = View.GONE
 
                 if (payload.avatarIcon != null) {
                     ivExpandedIcon.setImageDrawable(payload.avatarIcon)
@@ -757,24 +829,59 @@ class OverlayService : Service(), IslandBus.Listener {
                 val live = item.payload
                 ivExpandedIcon.rotation = 0f
                 viewExpandedVinylHole.visibility = View.GONE
-                ivAppBadge.visibility = View.GONE
 
-                if (live.icon != null) {
-                    ivExpandedIcon.setImageDrawable(live.icon)
+                val mainIcon = live.avatarIcon ?: live.icon
+                if (mainIcon != null) {
+                    ivExpandedIcon.setImageDrawable(mainIcon)
+                    if (live.avatarIcon != null && live.icon != null) {
+                        ivAppBadge.setImageDrawable(live.icon)
+                        ivAppBadge.visibility = View.VISIBLE
+                    } else {
+                        ivAppBadge.visibility = View.GONE
+                    }
                 } else {
                     ivExpandedIcon.setImageResource(R.drawable.ic_notif)
+                    ivAppBadge.visibility = View.GONE
                 }
 
-                tvExpandedHeader.text = when (live.type) {
-                    LiveActivityType.TIMER -> "TIMER AKTIF"
-                    LiveActivityType.NAVIGATION -> "NAVIGASI AKTIF"
-                    LiveActivityType.CALL -> "PANGGILAN BERLANGSUNG"
+                when (live.type) {
+                    LiveActivityType.INCOMING_CALL -> {
+                        tvExpandedHeader.text = "PANGGILAN MASUK"
+                        tvExpandedTitle.text = live.label
+                        tvExpandedSubtitle.text = live.detail
+                        layoutIncomingCallControls.visibility = View.VISIBLE
+                        layoutActiveCallControls.visibility = View.GONE
+                        layoutNotifActions.visibility = View.GONE
+                    }
+                    LiveActivityType.ACTIVE_CALL -> {
+                        val dur = formatCallElapsed(live)
+                        tvExpandedHeader.text = dur
+                        tvExpandedTitle.text = live.label
+                        tvExpandedSubtitle.text = live.detail
+                        layoutIncomingCallControls.visibility = View.GONE
+                        layoutActiveCallControls.visibility = View.VISIBLE
+                        layoutNotifActions.visibility = View.GONE
+                    }
+                    LiveActivityType.TIMER -> {
+                        tvExpandedHeader.text = "TIMER AKTIF"
+                        tvExpandedTitle.text = live.label
+                        tvExpandedSubtitle.text = formatLiveExpandedDetail(live)
+                        layoutIncomingCallControls.visibility = View.GONE
+                        layoutActiveCallControls.visibility = View.GONE
+                        layoutNotifActions.visibility = View.VISIBLE
+                        btnReplyNotif.visibility = View.GONE
+                    }
+                    LiveActivityType.NAVIGATION -> {
+                        tvExpandedHeader.text = "NAVIGASI AKTIF"
+                        tvExpandedTitle.text = live.label
+                        tvExpandedSubtitle.text = live.detail
+                        layoutIncomingCallControls.visibility = View.GONE
+                        layoutActiveCallControls.visibility = View.GONE
+                        layoutNotifActions.visibility = View.VISIBLE
+                        btnReplyNotif.visibility = View.GONE
+                    }
                 }
-                tvExpandedTitle.text = live.label
-                tvExpandedSubtitle.text = formatLiveExpandedDetail(live)
 
-                layoutNotifActions.visibility = View.VISIBLE
-                btnReplyNotif.visibility = View.GONE
                 layoutMediaControls.visibility = View.GONE
                 layoutMediaSeek.visibility = View.GONE
                 syncVinylSpin(false)
@@ -784,6 +891,8 @@ class OverlayService : Service(), IslandBus.Listener {
                 val media = item.payload
                 val accentColor = extractDominantColor(media.albumArt)
                 applyAdaptiveMediaColors(accentColor)
+                layoutIncomingCallControls.visibility = View.GONE
+                layoutActiveCallControls.visibility = View.GONE
 
                 ivExpandedIcon.rotation = ivCompactLeft.rotation
                 if (media.albumArt != null) {
@@ -817,6 +926,16 @@ class OverlayService : Service(), IslandBus.Listener {
         renderPageDots(items.size, currentPageIndex)
     }
 
+    private fun formatCallElapsed(live: LiveActivityPayload): String {
+        val startMs = live.startTimeMs
+        return if (startMs != null && startMs > 0L) {
+            val elapsedMs = (System.currentTimeMillis() - startMs).coerceAtLeast(0L)
+            formatTimeMs(elapsedMs)
+        } else {
+            "0:00"
+        }
+    }
+
     private fun formatLiveCompactText(live: LiveActivityPayload): String {
         return when (live.type) {
             LiveActivityType.TIMER -> {
@@ -828,18 +947,9 @@ class OverlayService : Service(), IslandBus.Listener {
                     live.detail.ifEmpty { live.label }
                 }
             }
-            LiveActivityType.CALL -> {
-                val startMs = live.startTimeMs
-                if (startMs != null && startMs > 0L) {
-                    val elapsedMs = (System.currentTimeMillis() - startMs).coerceAtLeast(0L)
-                    formatTimeMs(elapsedMs)
-                } else {
-                    "Telp"
-                }
-            }
-            LiveActivityType.NAVIGATION -> {
-                live.detail.ifEmpty { live.label }
-            }
+            LiveActivityType.ACTIVE_CALL -> formatCallElapsed(live)
+            LiveActivityType.INCOMING_CALL -> "Masuk"
+            LiveActivityType.NAVIGATION -> live.detail.ifEmpty { live.label }
         }
     }
 
@@ -854,15 +964,8 @@ class OverlayService : Service(), IslandBus.Listener {
                     live.detail
                 }
             }
-            LiveActivityType.CALL -> {
-                val startMs = live.startTimeMs
-                if (startMs != null && startMs > 0L) {
-                    val elapsedMs = (System.currentTimeMillis() - startMs).coerceAtLeast(0L)
-                    "Durasi: ${formatTimeMs(elapsedMs)}"
-                } else {
-                    live.detail
-                }
-            }
+            LiveActivityType.ACTIVE_CALL -> live.detail
+            LiveActivityType.INCOMING_CALL -> live.detail
             LiveActivityType.NAVIGATION -> live.detail
         }
     }
@@ -1233,7 +1336,31 @@ class OverlayService : Service(), IslandBus.Listener {
 
         handler.removeCallbacks(liveTickRunnable)
 
-        if (latestNotif != null) {
+        if (live != null && (live.type == LiveActivityType.ACTIVE_CALL || live.type == LiveActivityType.INCOMING_CALL)) {
+            vinylCompactContainer.visibility = View.VISIBLE
+            ivCompactLeft.rotation = 0f
+            viewCompactVinylHole.visibility = View.GONE
+            tvCompactBadge.visibility = View.GONE
+            layoutEqualizer.visibility = View.GONE
+
+            ivCompactLeft.setImageResource(android.R.drawable.ic_menu_call)
+            ivCompactLeft.imageTintList = ColorStateList.valueOf(Color.parseColor("#30D158"))
+
+            tvCompactLive.visibility = View.VISIBLE
+            tvCompactLive.text = formatLiveCompactText(live)
+            handler.removeCallbacks(eqRunnable)
+            syncVinylSpin(false)
+            handler.post(liveTickRunnable)
+
+            val targetW = dpToPx(activeWidthDp)
+            if (animate) {
+                animateCapsuleWidth(targetW, bounce = true)
+            } else {
+                capsuleContainer.layoutParams.width = targetW
+                capsuleContainer.requestLayout()
+            }
+        } else if (latestNotif != null) {
+            ivCompactLeft.imageTintList = null
             vinylCompactContainer.visibility = View.VISIBLE
             ivCompactLeft.rotation = 0f
             viewCompactVinylHole.visibility = View.GONE
@@ -1261,14 +1388,16 @@ class OverlayService : Service(), IslandBus.Listener {
                 capsuleContainer.requestLayout()
             }
         } else if (live != null) {
+            ivCompactLeft.imageTintList = null
             vinylCompactContainer.visibility = View.VISIBLE
             ivCompactLeft.rotation = 0f
             viewCompactVinylHole.visibility = View.GONE
             tvCompactBadge.visibility = View.GONE
             layoutEqualizer.visibility = View.GONE
 
-            if (live.icon != null) {
-                ivCompactLeft.setImageDrawable(live.icon)
+            val mainIcon = live.avatarIcon ?: live.icon
+            if (mainIcon != null) {
+                ivCompactLeft.setImageDrawable(mainIcon)
             } else {
                 ivCompactLeft.setImageResource(R.drawable.ic_notif)
             }
@@ -1287,6 +1416,7 @@ class OverlayService : Service(), IslandBus.Listener {
                 capsuleContainer.requestLayout()
             }
         } else if (media != null) {
+            ivCompactLeft.imageTintList = null
             vinylCompactContainer.visibility = View.VISIBLE
             tvCompactBadge.visibility = View.GONE
             tvCompactLive.visibility = View.GONE
@@ -1316,6 +1446,7 @@ class OverlayService : Service(), IslandBus.Listener {
                 capsuleContainer.requestLayout()
             }
         } else {
+            ivCompactLeft.imageTintList = null
             vinylCompactContainer.visibility = View.GONE
             viewCompactVinylHole.visibility = View.GONE
             layoutEqualizer.visibility = View.GONE
@@ -1389,9 +1520,25 @@ class OverlayService : Service(), IslandBus.Listener {
         handler.post {
             if (showingChargingPopup) return@post
 
-            if (payload != null && (payload.type == LiveActivityType.TIMER || payload.type == LiveActivityType.CALL)) {
+            if (payload != null &&
+                (payload.type == LiveActivityType.TIMER || payload.type == LiveActivityType.ACTIVE_CALL)
+            ) {
                 handler.removeCallbacks(liveTickRunnable)
                 handler.post(liveTickRunnable)
+            }
+
+            if (payload != null && payload.autoExpandOnArrive &&
+                resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE
+            ) {
+                val items = getCarouselItems()
+                val liveIdx = items.indexOfFirst {
+                    it is CarouselItem.Live && it.payload.sourceKey == payload.sourceKey
+                }
+                if (liveIdx >= 0) {
+                    currentPageIndex = liveIdx
+                    expandCapsule()
+                    return@post
+                }
             }
 
             if (isExpanded) {

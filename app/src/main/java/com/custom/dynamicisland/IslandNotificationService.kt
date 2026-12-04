@@ -3,6 +3,7 @@ package com.custom.dynamicisland
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.app.RemoteInput
 import android.app.Service
 import android.content.ComponentName
@@ -234,6 +235,15 @@ class IslandNotificationService : NotificationListenerService() {
         val notification = sbn.notification ?: return
         val extras = notification.extras ?: Bundle()
 
+        val rawTitle = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim().orEmpty()
+        val rawText = (extras.getCharSequence(Notification.EXTRA_BIG_TEXT)
+            ?: extras.getCharSequence(Notification.EXTRA_TEXT))?.toString()?.trim().orEmpty()
+
+        // Blokir notifikasi sistem pemilih metode input ("Choose input method")
+        if (isInputMethodSystemNotification(sbn.packageName, rawTitle, rawText)) {
+            return
+        }
+
         if ((notification.flags and Notification.FLAG_GROUP_SUMMARY) != 0) {
             return
         }
@@ -259,20 +269,16 @@ class IslandNotificationService : NotificationListenerService() {
 
         val appName = getAppName(sbn.packageName)
         val appIcon = getAppIcon(sbn.packageName)
+        val avatar = extractAvatarDrawable(sbn, extras)
 
-        if (tryHandleLiveActivity(sbn, extras, appName, appIcon)) {
+        if (tryHandleLiveActivity(sbn, extras, rawTitle, rawText, appName, appIcon, avatar)) {
             return
         }
-
-        val rawTitle = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim().orEmpty()
-        val rawText = (extras.getCharSequence(Notification.EXTRA_BIG_TEXT)
-            ?: extras.getCharSequence(Notification.EXTRA_TEXT))?.toString()?.trim().orEmpty()
 
         if (rawTitle.isEmpty() && rawText.isEmpty()) return
 
         val title = if (rawTitle.isNotEmpty()) rawTitle else (appName ?: sbn.packageName)
         val text = if (rawText.isNotEmpty()) rawText else "Notifikasi baru"
-        val avatar = extractAvatarDrawable(sbn, extras)
         val replyPair = extractReplyAction(notification)
 
         IslandBus.postNotification(
@@ -307,41 +313,102 @@ class IslandNotificationService : NotificationListenerService() {
         IslandBus.removeNotificationByKey(sbn.key)
     }
 
+    private fun isInputMethodSystemNotification(
+        packageName: String,
+        title: String,
+        text: String
+    ): Boolean {
+        val pkg = packageName.lowercase()
+        val combined = "$title $text".lowercase()
+        if (combined.contains("choose input method") ||
+            combined.contains("pilih metode input") ||
+            combined.contains("select input method")
+        ) {
+            return true
+        }
+        if (pkg == "android" && (combined.contains("input method") || combined.contains("gboard"))) {
+            return true
+        }
+        return false
+    }
+
     private fun tryHandleLiveActivity(
         sbn: StatusBarNotification,
         extras: Bundle,
+        title: String,
+        text: String,
         appName: String?,
-        appIcon: Drawable?
+        appIcon: Drawable?,
+        avatar: Drawable?
     ): Boolean {
         val pkg = sbn.packageName.lowercase()
-        val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim().orEmpty()
-        val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim().orEmpty()
         val combined = "$title $text"
         val isOngoing = (sbn.notification.flags and Notification.FLAG_ONGOING_EVENT) != 0
 
-        // 1. Panggilan aktif (Telepon / WhatsApp / Messenger)
+        // 1. Panggilan masuk & panggilan aktif (Telepon / WhatsApp / Instagram / dll.)
         val isCallCategory = Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP &&
             sbn.notification.category == Notification.CATEGORY_CALL
-        if (isCallCategory || (isOngoing && (combined.contains("panggilan", ignoreCase = true) ||
-                combined.contains("call", ignoreCase = true) ||
-                combined.contains("calling", ignoreCase = true)))
-        ) {
-            val startTime = if (sbn.notification.`when` > 0L) {
-                sbn.notification.`when`
-            } else {
-                System.currentTimeMillis()
+        val isIncomingKeyword = combined.contains("incoming", ignoreCase = true) ||
+            combined.contains("panggilan masuk", ignoreCase = true) ||
+            combined.contains("menelpon", ignoreCase = true) ||
+            combined.contains("calling you", ignoreCase = true)
+        val isCallKeyword = combined.contains("panggilan", ignoreCase = true) ||
+            combined.contains("call", ignoreCase = true) ||
+            combined.contains("calling", ignoreCase = true) ||
+            combined.contains("voice chat", ignoreCase = true) ||
+            combined.contains("video chat", ignoreCase = true)
+
+        if (isCallCategory || isIncomingKeyword || (isOngoing && isCallKeyword)) {
+            val actions = sbn.notification.actions.orEmpty()
+            val acceptAction = actions.firstOrNull { act ->
+                val lbl = act.title?.toString()?.lowercase().orEmpty()
+                lbl.contains("answer") || lbl.contains("accept") || lbl.contains("terima") || lbl.contains("jawab")
             }
-            IslandBus.updateLiveActivity(
-                LiveActivityPayload(
-                    type = LiveActivityType.CALL,
-                    label = title.ifEmpty { appName ?: "Panggilan Aktif" },
-                    detail = text.ifEmpty { "Sedang berlangsung" },
-                    sourceKey = sbn.key,
-                    icon = appIcon,
-                    contentIntent = sbn.notification.contentIntent,
-                    startTimeMs = startTime
+            val declineAction = actions.firstOrNull { act ->
+                val lbl = act.title?.toString()?.lowercase().orEmpty()
+                lbl.contains("decline") || lbl.contains("reject") || lbl.contains("tolak") ||
+                    lbl.contains("hang up") || lbl.contains("end") || lbl.contains("tutup")
+            }
+
+            val hasIncomingActions = acceptAction != null || declineAction != null
+            val isIncoming = isIncomingKeyword || (hasIncomingActions && !isOngoing)
+
+            if (isIncoming) {
+                IslandBus.updateLiveActivity(
+                    LiveActivityPayload(
+                        type = LiveActivityType.INCOMING_CALL,
+                        label = title.ifEmpty { appName ?: "Panggilan Masuk" },
+                        detail = text.ifEmpty { appName ?: "Panggilan suara" },
+                        sourceKey = sbn.key,
+                        icon = appIcon,
+                        avatarIcon = avatar,
+                        contentIntent = sbn.notification.contentIntent,
+                        acceptIntent = acceptAction?.actionIntent ?: sbn.notification.contentIntent,
+                        declineIntent = declineAction?.actionIntent,
+                        autoExpandOnArrive = true
+                    )
                 )
-            )
+            } else {
+                val startTime = if (sbn.notification.`when` > 0L) {
+                    sbn.notification.`when`
+                } else {
+                    System.currentTimeMillis()
+                }
+                IslandBus.updateLiveActivity(
+                    LiveActivityPayload(
+                        type = LiveActivityType.ACTIVE_CALL,
+                        label = title.ifEmpty { appName ?: "Panggilan Aktif" },
+                        detail = text.ifEmpty { appName ?: "Sedang berlangsung" },
+                        sourceKey = sbn.key,
+                        icon = appIcon,
+                        avatarIcon = avatar,
+                        contentIntent = sbn.notification.contentIntent,
+                        declineIntent = declineAction?.actionIntent,
+                        startTimeMs = startTime,
+                        autoExpandOnArrive = false
+                    )
+                )
+            }
             return true
         }
 
@@ -362,6 +429,7 @@ class IslandNotificationService : NotificationListenerService() {
                     detail = navSummary,
                     sourceKey = sbn.key,
                     icon = appIcon,
+                    avatarIcon = avatar,
                     contentIntent = sbn.notification.contentIntent
                 )
             )
@@ -369,7 +437,8 @@ class IslandNotificationService : NotificationListenerService() {
         }
 
         // 3. Timer / Hitung mundur aplikasi Jam
-        val isClock = pkg.contains("deskclock") || pkg.contains("clock") || pkg.contains("alarm")
+        val isClock = pkg.contains("deskclock") || pkg.contains("clock") || pkg.contains("alarm") ||
+            combined.contains("timer", ignoreCase = true)
         val chronometerCountDown = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N &&
             extras.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN, false)
         val usesChronometer = extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER, false) ||
@@ -392,6 +461,7 @@ class IslandNotificationService : NotificationListenerService() {
                     detail = text.ifEmpty { "Hitung mundur" },
                     sourceKey = sbn.key,
                     icon = appIcon,
+                    avatarIcon = avatar,
                     contentIntent = sbn.notification.contentIntent,
                     targetEndTimeMs = targetEnd
                 )
