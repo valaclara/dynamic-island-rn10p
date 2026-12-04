@@ -1,0 +1,146 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#121212"
+    android:padding="20dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Dynamic Island"
+            android:textColor="#FFFFFF"
+            android:textSize="26sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="20dp"
+            android:text="Notifikasi Pesan &amp; Kontrol Musik untuk Redmi Note 10 Pro"
+            android:textColor="#9E9E9E"
+            android:textSize="13sp" />
+
+        <!-- IZIN 1: OVERLAY -->
+        <TextView
+            android:id="@+id/tvStatusOverlay"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="1. Izin Overlay: Belum Aktif"
+            android:textColor="#FF8A80"
+            android:textSize="14sp" />
+
+        <Button
+            android:id="@+id/btnPermOverlay"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="12dp"
+            android:text="Buka Izin Tampil di Atas Aplikasi" />
+
+        <!-- IZIN 2: NOTIFIKASI -->
+        <TextView
+            android:id="@+id/tvStatusNotif"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="2. Akses Notifikasi &amp; Musik: Belum Aktif"
+            android:textColor="#FF8A80"
+            android:textSize="14sp" />
+
+        <Button
+            android:id="@+id/btnPermNotif"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="12dp"
+            android:text="Buka Akses Notifikasi" />
+
+        <!-- IZIN 3: MIUI AUTOSTART -->
+        <Button
+            android:id="@+id/btnPermMiui"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="20dp"
+            android:backgroundTint="#2C2C2C"
+            android:text="Info Aplikasi (Aktifkan Autostart MIUI)"
+            android:textColor="#FFFFFF" />
+
+        <!-- TOMBOL UTAMA -->
+        <Button
+            android:id="@+id/btnToggleService"
+            android:layout_width="match_parent"
+            android:layout_height="54dp"
+            android:layout_marginBottom="24dp"
+            android:backgroundTint="#1DB954"
+            android:text="Jalankan Dynamic Island"
+            android:textColor="#000000"
+            android:textStyle="bold" />
+
+        <!-- KALIBRASI POSISI -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="8dp"
+            android:text="Kalibrasi Posisi Kamera"
+            android:textColor="#FFFFFF"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tvPosY"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Posisi Atas-Bawah (Y): 10 px"
+            android:textColor="#CCCCCC" />
+
+        <SeekBar
+            android:id="@+id/seekPosY"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="12dp"
+            android:max="120"
+            android:progress="10" />
+
+        <TextView
+            android:id="@+id/tvPosX"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Posisi Kiri-Kanan (X): 0 px"
+            android:textColor="#CCCCCC" />
+
+        <SeekBar
+            android:id="@+id/seekPosX"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="12dp"
+            android:max="200"
+            android:progress="100" />
+
+        <TextView
+            android:id="@+id/tvWidth"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Lebar Kapsul Ringkas: 136 dp"
+            android:textColor="#CCCCCC" />
+
+        <SeekBar
+            android:id="@+id/seekWidth"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="20dp"
+            android:max="240"
+            android:progress="136" />
+
+        <Button
+            android:id="@+id/btnTestNotif"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:backgroundTint="#333333"
+            android:text="Tes Simulasi Pesan Masuk"
+            android:textColor="#FFFFFF" />
+
+    </LinearLayout>
+</ScrollView>
