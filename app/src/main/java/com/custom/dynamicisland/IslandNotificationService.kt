@@ -80,7 +80,7 @@ class IslandNotificationService : NotificationListenerService() {
             ?: meta?.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
         val albumArt = rawArt?.let {
             try {
-                Bitmap.createScaledBitmap(it, 140, 140, true)
+                Bitmap.createScaledBitmap(it, 160, 160, true)
             } catch (_: Exception) {
                 null
             }
@@ -123,6 +123,13 @@ class IslandNotificationService : NotificationListenerService() {
                 null
             }
 
+            val appName = try {
+                val info = packageManager.getApplicationInfo(sbn.packageName, 0)
+                packageManager.getApplicationLabel(info).toString()
+            } catch (_: Exception) {
+                null
+            }
+
             val avatar = try {
                 sbn.notification.getLargeIcon()?.loadDrawable(this)
             } catch (_: Exception) {
@@ -135,7 +142,8 @@ class IslandNotificationService : NotificationListenerService() {
                     text = text,
                     contentIntent = sbn.notification.contentIntent,
                     appIcon = appIcon,
-                    avatarIcon = avatar
+                    avatarIcon = avatar,
+                    appName = appName
                 )
             )
         }
