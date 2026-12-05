@@ -2,161 +2,284 @@
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#121212"
-    android:padding="20dp">
+    android:background="#0F0F12"
+    android:fillViewport="true">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="vertical">
+        android:orientation="vertical"
+        android:padding="20dp">
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="Dynamic Island"
             android:textColor="#FFFFFF"
-            android:textSize="26sp"
+            android:textSize="24sp"
             android:textStyle="bold" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
             android:layout_marginBottom="20dp"
-            android:text="Notifikasi Pesan &amp; Kontrol Musik untuk Redmi Note 10 Pro"
-            android:textColor="#9E9E9E"
+            android:text="Redmi Note 10 Pro • MIUI Android 13"
+            android:textColor="#8E8E93"
             android:textSize="13sp" />
 
-        <!-- IZIN 1: OVERLAY -->
-        <TextView
-            android:id="@+id/tvStatusOverlay"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="1. Izin Overlay: Belum Aktif"
-            android:textColor="#FF8A80"
-            android:textSize="14sp" />
-
-        <Button
-            android:id="@+id/btnPermOverlay"
+        <!-- KARTU IZIN & LAYANAN -->
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="12dp"
-            android:text="Buka Izin Tampil di Atas Aplikasi" />
+            android:background="#1C1C1E"
+            android:orientation="vertical"
+            android:padding="16dp">
 
-        <!-- IZIN 2: NOTIFIKASI -->
-        <TextView
-            android:id="@+id/tvStatusNotif"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="2. Akses Notifikasi &amp; Musik: Belum Aktif"
-            android:textColor="#FF8A80"
-            android:textSize="14sp" />
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="1. Izin Sistem &amp; Layanan"
+                android:textColor="#FFFFFF"
+                android:textSize="16sp"
+                android:textStyle="bold" />
 
-        <Button
-            android:id="@+id/btnPermNotif"
+            <Button
+                android:id="@+id/btnPermOverlay"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="1. Izinkan Tampil di Atas Aplikasi" />
+
+            <Button
+                android:id="@+id/btnPermAccessibility"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="2. Aktifkan Layanan Aksesibilitas (Tampil di Status Bar)" />
+
+            <Button
+                android:id="@+id/btnPermNotif"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="3. Izinkan Akses Notifikasi" />
+
+            <Button
+                android:id="@+id/btnToggleService"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:backgroundTint="#30D158"
+                android:text="Jalankan Dynamic Island"
+                android:textColor="#000000"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- KARTU KUSTOMISASI GAMBAR & TAMPILAN -->
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="12dp"
-            android:text="Buka Akses Notifikasi" />
+            android:layout_marginTop="16dp"
+            android:background="#1C1C1E"
+            android:orientation="vertical"
+            android:padding="16dp">
 
-        <!-- IZIN 3: ATAS STATUS BAR (AKSESIBILITAS) -->
-        <TextView
-            android:id="@+id/tvStatusAcc"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="3. Tampil di Atas Status Bar: Belum Aktif"
-            android:textColor="#FF8A80"
-            android:textSize="14sp" />
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="2. Kustomisasi Tampilan (Galeri HP)"
+                android:textColor="#FFFFFF"
+                android:textSize="16sp"
+                android:textStyle="bold" />
 
-        <Button
-            android:id="@+id/btnPermAcc"
+            <TextView
+                android:id="@+id/tvCustomModeStatus"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="Mode Aktif: Default (Hitam Polos)"
+                android:textColor="#30D158"
+                android:textSize="12sp" />
+
+            <RadioGroup
+                android:id="@+id/rgCustomVisualMode"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:orientation="vertical">
+
+                <RadioButton
+                    android:id="@+id/rbModeDefault"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Default (Kapsul Hitam Standar)"
+                    android:textColor="#FFFFFF"
+                    android:textSize="13sp" />
+
+                <RadioButton
+                    android:id="@+id/rbModeCustomBg"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Custom Background (Semua Kondisi • 960×360 px)"
+                    android:textColor="#FFFFFF"
+                    android:textSize="13sp" />
+
+                <RadioButton
+                    android:id="@+id/rbModeCustomShape"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Custom Shape (Khusus Mode Idle • PNG Transparan)"
+                    android:textColor="#FFFFFF"
+                    android:textSize="13sp" />
+            </RadioGroup>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btnPickCustomBg"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="6dp"
+                    android:layout_weight="1"
+                    android:text="Pilih Background"
+                    android:textSize="12sp" />
+
+                <Button
+                    android:id="@+id/btnPickCustomShape"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    android:layout_weight="1"
+                    android:text="Pilih Shape (PNG)"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="Tips: Background ideal 960×360 px (rasio 8:3). Shape ideal 480×120 px atau 360×120 px berlatar transparan."
+                android:textColor="#8E8E93"
+                android:textSize="11sp" />
+        </LinearLayout>
+
+        <!-- KARTU KALIBRASI POSISI & UKURAN -->
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="12dp"
-            android:text="Aktifkan Layer Atas Status Bar" />
+            android:layout_marginTop="16dp"
+            android:background="#1C1C1E"
+            android:orientation="vertical"
+            android:padding="16dp">
 
-        <!-- IZIN 4: MIUI AUTOSTART -->
-        <Button
-            android:id="@+id/btnPermMiui"
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="3. Kalibrasi Posisi &amp; Ukuran"
+                android:textColor="#FFFFFF"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvPosY"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="Posisi Atas (Y): 10 px"
+                android:textColor="#AEAEB2"
+                android:textSize="13sp" />
+
+            <SeekBar
+                android:id="@+id/seekPosY"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:max="120"
+                android:progress="10" />
+
+            <TextView
+                android:id="@+id/tvPosX"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:text="Geser Kiri / Kanan (X): 0 px"
+                android:textColor="#AEAEB2"
+                android:textSize="13sp" />
+
+            <SeekBar
+                android:id="@+id/seekPosX"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:max="200"
+                android:progress="100" />
+
+            <TextView
+                android:id="@+id/tvIdleWidth"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:text="Lebar Mode Idle (Diam): 38 dp"
+                android:textColor="#AEAEB2"
+                android:textSize="13sp" />
+
+            <SeekBar
+                android:id="@+id/seekIdleWidth"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:max="142"
+                android:progress="0" />
+
+            <TextView
+                android:id="@+id/tvWidth"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:text="Lebar Kapsul Aktif: 146 dp"
+                android:textColor="#AEAEB2"
+                android:textSize="13sp" />
+
+            <SeekBar
+                android:id="@+id/seekWidth"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:max="180"
+                android:progress="46" />
+        </LinearLayout>
+
+        <!-- KARTU UJI COBA -->
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="20dp"
-            android:backgroundTint="#2C2C2C"
-            android:text="Info Aplikasi (Aktifkan Autostart MIUI)"
-            android:textColor="#FFFFFF" />
+            android:layout_marginTop="16dp"
+            android:background="#1C1C1E"
+            android:orientation="vertical"
+            android:padding="16dp">
 
-        <!-- TOMBOL UTAMA -->
-        <Button
-            android:id="@+id/btnToggleService"
-            android:layout_width="match_parent"
-            android:layout_height="54dp"
-            android:layout_marginBottom="24dp"
-            android:backgroundTint="#1DB954"
-            android:text="Jalankan Dynamic Island"
-            android:textColor="#000000"
-            android:textStyle="bold" />
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="4. Uji Coba Simulasi"
+                android:textColor="#FFFFFF"
+                android:textSize="16sp"
+                android:textStyle="bold" />
 
-        <!-- KALIBRASI POSISI -->
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="8dp"
-            android:text="Kalibrasi Posisi Kamera"
-            android:textColor="#FFFFFF"
-            android:textSize="16sp"
-            android:textStyle="bold" />
+            <Button
+                android:id="@+id/btnTestNotif"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:text="Tes Notifikasi Masuk" />
 
-        <TextView
-            android:id="@+id/tvPosY"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Posisi Atas-Bawah (Y): 10 px"
-            android:textColor="#CCCCCC" />
-
-        <SeekBar
-            android:id="@+id/seekPosY"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="12dp"
-            android:max="120"
-            android:progress="10" />
-
-        <TextView
-            android:id="@+id/tvPosX"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Posisi Kiri-Kanan (X): 0 px"
-            android:textColor="#CCCCCC" />
-
-        <SeekBar
-            android:id="@+id/seekPosX"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="12dp"
-            android:max="200"
-            android:progress="100" />
-
-        <TextView
-            android:id="@+id/tvWidth"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Lebar Kapsul Ringkas: 146 dp"
-            android:textColor="#CCCCCC" />
-
-        <SeekBar
-            android:id="@+id/seekWidth"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="20dp"
-            android:max="240"
-            android:progress="146" />
-
-        <Button
-            android:id="@+id/btnTestNotif"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:backgroundTint="#333333"
-            android:text="Tes Simulasi Pesan Masuk"
-            android:textColor="#FFFFFF" />
-
+            <Button
+                android:id="@+id/btnTestMusic"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="Tes Pemutar Musik" />
+        </LinearLayout>
     </LinearLayout>
 </ScrollView>
