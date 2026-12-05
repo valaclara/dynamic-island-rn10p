@@ -15,18 +15,17 @@
         <!-- LAPISAN GAMBAR CUSTOM BACKGROUND -->
         <ImageView
             android:id="@+id/ivCapsuleCustomBg"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:contentDescription="Latar Kustom Kapsul"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:contentDescription="false"
             android:scaleType="centerCrop"
             android:visibility="gone" />
 
         <!-- LAPISAN GELAP TIPIS (SCRIM) AGAR TEKS & IKON TETAP JELAS -->
         <View
             android:id="@+id/viewCapsuleBgScrim"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:background="#66000000"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
             android:visibility="gone" />
 
         <!-- GAMBAR CUSTOM SHAPE (KHUSUS MODE IDLE) -->
