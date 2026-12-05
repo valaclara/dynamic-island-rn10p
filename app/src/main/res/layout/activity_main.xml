@@ -159,6 +159,63 @@
                     android:textSize="12sp" />
             </LinearLayout>
 
+            <!-- PENGATURAN SCALE & POSISI CUSTOM SHAPE -->
+            <TextView
+                android:id="@+id/tvShapeScale"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:text="Scale Custom Shape: 100%"
+                android:textColor="#AEAEB2"
+                android:textSize="13sp" />
+
+            <SeekBar
+                android:id="@+id/seekShapeScale"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:max="110"
+                android:progress="50" />
+
+            <TextView
+                android:id="@+id/tvShapeOffsetX"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="Posisi X Shape: 0 dp"
+                android:textColor="#AEAEB2"
+                android:textSize="13sp" />
+
+            <SeekBar
+                android:id="@+id/seekShapeOffsetX"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:max="160"
+                android:progress="80" />
+
+            <TextView
+                android:id="@+id/tvShapeOffsetY"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="Posisi Y Shape: 0 dp"
+                android:textColor="#AEAEB2"
+                android:textSize="13sp" />
+
+            <SeekBar
+                android:id="@+id/seekShapeOffsetY"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:max="120"
+                android:progress="60" />
+
+            <Button
+                android:id="@+id/btnResetShape"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="Reset Scale &amp; Posisi Shape"
+                android:textSize="12sp" />
+
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -248,6 +305,14 @@
                 android:layout_height="wrap_content"
                 android:max="180"
                 android:progress="46" />
+
+            <Button
+                android:id="@+id/btnResetCalibration"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="Reset Kalibrasi Posisi &amp; Lebar"
+                android:textSize="12sp" />
         </LinearLayout>
 
         <!-- KARTU UJI COBA -->
