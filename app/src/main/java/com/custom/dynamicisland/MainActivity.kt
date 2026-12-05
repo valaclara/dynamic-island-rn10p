@@ -1,19 +1,18 @@
 package com.custom.dynamicisland
 
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
-import android.text.TextUtils
 import android.widget.Button
-import android.widget.RadioButton
-import android.widget.RadioGroup
 import android.widget.SeekBar
+import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -24,11 +23,29 @@ import java.io.FileOutputStream
 class MainActivity : AppCompatActivity() {
 
     private var simPlaying = false
-    private lateinit var tvCustomModeStatus: TextView
-    private lateinit var rgCustomVisualMode: RadioGroup
-    private lateinit var rbModeDefault: RadioButton
-    private lateinit var rbModeCustomBg: RadioButton
-    private lateinit var rbModeCustomShape: RadioButton
+    private lateinit var btnToggleService: Button
+    private lateinit var switchCustomChar: Switch
+    private lateinit var tvCharStatus: TextView
+    private lateinit var switchCustomBg: Switch
+    private lateinit var tvBgStatus: TextView
+
+    private val pickCharLauncher = registerForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            val saved = saveNormalizedImage(uri, "custom_island_char.png", maxWidth = 512)
+            if (saved) {
+                val prefs = getSharedPreferences("island_prefs", Context.MODE_PRIVATE)
+                prefs.edit().putBoolean("char_enabled", true).apply()
+                switchCustomChar.isChecked = true
+                updateCustomStatusTexts()
+                IslandBus.listener?.onCustomAppearanceChanged()
+                Toast.makeText(this, "Karakter PNG diterapkan", Toast.LENGTH_SHORT).show()
+            } else {
+                Toast.makeText(this, "Gagal memuat gambar PNG", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
 
     private val pickBgLauncher = registerForActivityResult(
         ActivityResultContracts.GetContent()
@@ -37,31 +54,13 @@ class MainActivity : AppCompatActivity() {
             val saved = saveNormalizedImage(uri, "custom_island_bg.png", maxWidth = 1080)
             if (saved) {
                 val prefs = getSharedPreferences("island_prefs", Context.MODE_PRIVATE)
-                prefs.edit().putString("custom_visual_mode", "background").apply()
-                rbModeCustomBg.isChecked = true
-                updateCustomStatusText()
+                prefs.edit().putBoolean("custom_bg_enabled", true).apply()
+                switchCustomBg.isChecked = true
+                updateCustomStatusTexts()
                 IslandBus.listener?.onCustomAppearanceChanged()
                 Toast.makeText(this, "Custom Background diterapkan", Toast.LENGTH_SHORT).show()
             } else {
                 Toast.makeText(this, "Gagal memuat gambar", Toast.LENGTH_SHORT).show()
-            }
-        }
-    }
-
-    private val pickShapeLauncher = registerForActivityResult(
-        ActivityResultContracts.GetContent()
-    ) { uri: Uri? ->
-        if (uri != null) {
-            val saved = saveNormalizedImage(uri, "custom_island_shape.png", maxWidth = 720)
-            if (saved) {
-                val prefs = getSharedPreferences("island_prefs", Context.MODE_PRIVATE)
-                prefs.edit().putString("custom_visual_mode", "shape").apply()
-                rbModeCustomShape.isChecked = true
-                updateCustomStatusText()
-                IslandBus.listener?.onCustomAppearanceChanged()
-                Toast.makeText(this, "Custom Shape (Mode Idle) diterapkan", Toast.LENGTH_SHORT).show()
-            } else {
-                Toast.makeText(this, "Gagal memuat gambar PNG", Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -75,23 +74,22 @@ class MainActivity : AppCompatActivity() {
         val btnPermOverlay: Button = findViewById(R.id.btnPermOverlay)
         val btnPermAccessibility: Button = findViewById(R.id.btnPermAccessibility)
         val btnPermNotif: Button = findViewById(R.id.btnPermNotif)
-        val btnToggleService: Button = findViewById(R.id.btnToggleService)
+        btnToggleService = findViewById(R.id.btnToggleService)
 
-        tvCustomModeStatus = findViewById(R.id.tvCustomModeStatus)
-        rgCustomVisualMode = findViewById(R.id.rgCustomVisualMode)
-        rbModeDefault = findViewById(R.id.rbModeDefault)
-        rbModeCustomBg = findViewById(R.id.rbModeCustomBg)
-        rbModeCustomShape = findViewById(R.id.rbModeCustomShape)
+        switchCustomChar = findViewById(R.id.switchCustomChar)
+        tvCharStatus = findViewById(R.id.tvCharStatus)
+        val btnPickCustomChar: Button = findViewById(R.id.btnPickCustomChar)
+        val tvCharScale: TextView = findViewById(R.id.tvCharScale)
+        val seekCharScale: SeekBar = findViewById(R.id.seekCharScale)
+        val tvCharOffsetX: TextView = findViewById(R.id.tvCharOffsetX)
+        val seekCharOffsetX: SeekBar = findViewById(R.id.seekCharOffsetX)
+        val tvCharOffsetY: TextView = findViewById(R.id.tvCharOffsetY)
+        val seekCharOffsetY: SeekBar = findViewById(R.id.seekCharOffsetY)
+        val btnResetChar: Button = findViewById(R.id.btnResetChar)
+
+        switchCustomBg = findViewById(R.id.switchCustomBg)
+        tvBgStatus = findViewById(R.id.tvBgStatus)
         val btnPickCustomBg: Button = findViewById(R.id.btnPickCustomBg)
-        val btnPickCustomShape: Button = findViewById(R.id.btnPickCustomShape)
-
-        val tvShapeScale: TextView = findViewById(R.id.tvShapeScale)
-        val seekShapeScale: SeekBar = findViewById(R.id.seekShapeScale)
-        val tvShapeOffsetX: TextView = findViewById(R.id.tvShapeOffsetX)
-        val seekShapeOffsetX: SeekBar = findViewById(R.id.seekShapeOffsetX)
-        val tvShapeOffsetY: TextView = findViewById(R.id.tvShapeOffsetY)
-        val seekShapeOffsetY: SeekBar = findViewById(R.id.seekShapeOffsetY)
-        val btnResetShape: Button = findViewById(R.id.btnResetShape)
 
         val tvPosY: TextView = findViewById(R.id.tvPosY)
         val seekPosY: SeekBar = findViewById(R.id.seekPosY)
@@ -122,56 +120,120 @@ class MainActivity : AppCompatActivity() {
             startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
         }
 
+        refreshToggleServiceButton()
         btnToggleService.setOnClickListener {
-            if (!Settings.canDrawOverlays(this)) {
-                Toast.makeText(this, "Aktifkan izin Overlay terlebih dahulu", Toast.LENGTH_SHORT).show()
-                return@setOnClickListener
-            }
-            val intent = Intent(this, OverlayService::class.java)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                startForegroundService(intent)
+            val serviceIntent = Intent(this, OverlayService::class.java)
+            if (OverlayService.isRunning) {
+                stopService(serviceIntent)
+                btnToggleService.postDelayed({ refreshToggleServiceButton() }, 120L)
+                Toast.makeText(this, "Dynamic Island dimatikan", Toast.LENGTH_SHORT).show()
             } else {
-                startService(intent)
+                if (!Settings.canDrawOverlays(this)) {
+                    Toast.makeText(this, "Aktifkan izin Overlay terlebih dahulu", Toast.LENGTH_SHORT).show()
+                    return@setOnClickListener
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    startForegroundService(serviceIntent)
+                } else {
+                    startService(serviceIntent)
+                }
+                btnToggleService.postDelayed({ refreshToggleServiceButton() }, 150L)
+                Toast.makeText(this, "Dynamic Island dijalankan", Toast.LENGTH_SHORT).show()
             }
-            Toast.makeText(this, "Dynamic Island dijalankan", Toast.LENGTH_SHORT).show()
         }
 
-        when (prefs.getString("custom_visual_mode", "default")) {
-            "background" -> rbModeCustomBg.isChecked = true
-            "shape" -> rbModeCustomShape.isChecked = true
-            else -> rbModeDefault.isChecked = true
+        // Kontrol Custom Character (PNG)
+        switchCustomChar.isChecked = prefs.getBoolean("char_enabled", false)
+        switchCustomChar.setOnCheckedChangeListener { _, isChecked ->
+            val charFile = File(filesDir, "custom_island_char.png")
+            if (isChecked && !charFile.exists()) {
+                switchCustomChar.isChecked = false
+                Toast.makeText(this, "Pilih gambar PNG karakter terlebih dahulu", Toast.LENGTH_SHORT).show()
+                pickCharLauncher.launch("image/*")
+            } else {
+                prefs.edit().putBoolean("char_enabled", isChecked).apply()
+                updateCustomStatusTexts()
+                IslandBus.listener?.onCustomAppearanceChanged()
+            }
         }
-        updateCustomStatusText()
 
-        rgCustomVisualMode.setOnCheckedChangeListener { _, checkedId ->
-            when (checkedId) {
-                R.id.rbModeDefault -> {
-                    prefs.edit().putString("custom_visual_mode", "default").apply()
-                    updateCustomStatusText()
-                    IslandBus.listener?.onCustomAppearanceChanged()
-                }
-                R.id.rbModeCustomBg -> {
-                    val bgFile = File(filesDir, "custom_island_bg.png")
-                    if (!bgFile.exists()) {
-                        Toast.makeText(this, "Pilih gambar background dari galeri dulu", Toast.LENGTH_SHORT).show()
-                        pickBgLauncher.launch("image/*")
-                    } else {
-                        prefs.edit().putString("custom_visual_mode", "background").apply()
-                        updateCustomStatusText()
-                        IslandBus.listener?.onCustomAppearanceChanged()
-                    }
-                }
-                R.id.rbModeCustomShape -> {
-                    val shapeFile = File(filesDir, "custom_island_shape.png")
-                    if (!shapeFile.exists()) {
-                        Toast.makeText(this, "Pilih gambar PNG transparan untuk shape dulu", Toast.LENGTH_SHORT).show()
-                        pickShapeLauncher.launch("image/*")
-                    } else {
-                        prefs.edit().putString("custom_visual_mode", "shape").apply()
-                        updateCustomStatusText()
-                        IslandBus.listener?.onCustomAppearanceChanged()
-                    }
-                }
+        btnPickCustomChar.setOnClickListener {
+            pickCharLauncher.launch("image/*")
+        }
+
+        // Scale Karakter: 40% .. 180% (progress 0..140, default 100% -> progress 60)
+        val savedCharScale = prefs.getInt("char_scale_pct", 100).coerceIn(40, 180)
+        seekCharScale.progress = savedCharScale - 40
+        tvCharScale.text = "Ukuran Karakter (Scale): $savedCharScale%"
+        seekCharScale.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                val realScale = 40 + progress
+                tvCharScale.text = "Ukuran Karakter (Scale): $realScale%"
+                prefs.edit().putInt("char_scale_pct", realScale).apply()
+                IslandBus.listener?.onCustomAppearanceChanged()
+            }
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+        })
+
+        // Geser X Karakter: -120 .. +120 dp (progress 0..240, default 0 -> progress 120)
+        val savedCharX = prefs.getInt("char_offset_x", 0).coerceIn(-120, 120)
+        seekCharOffsetX.progress = savedCharX + 120
+        tvCharOffsetX.text = "Geser Kiri / Kanan Karakter (X): $savedCharX dp"
+        seekCharOffsetX.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                val realX = progress - 120
+                tvCharOffsetX.text = "Geser Kiri / Kanan Karakter (X): $realX dp"
+                prefs.edit().putInt("char_offset_x", realX).apply()
+                IslandBus.listener?.onCustomAppearanceChanged()
+            }
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+        })
+
+        // Geser Y Karakter: -60 .. +60 dp (progress 0..120, default 0 -> progress 60)
+        val savedCharY = prefs.getInt("char_offset_y", 0).coerceIn(-60, 60)
+        seekCharOffsetY.progress = savedCharY + 60
+        tvCharOffsetY.text = "Geser Atas / Bawah Karakter (Y): $savedCharY dp"
+        seekCharOffsetY.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                val realY = progress - 60
+                tvCharOffsetY.text = "Geser Atas / Bawah Karakter (Y): $realY dp"
+                prefs.edit().putInt("char_offset_y", realY).apply()
+                IslandBus.listener?.onCustomAppearanceChanged()
+            }
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+        })
+
+        btnResetChar.setOnClickListener {
+            prefs.edit()
+                .putInt("char_scale_pct", 100)
+                .putInt("char_offset_x", 0)
+                .putInt("char_offset_y", 0)
+                .apply()
+            seekCharScale.progress = 60
+            seekCharOffsetX.progress = 120
+            seekCharOffsetY.progress = 60
+            tvCharScale.text = "Ukuran Karakter (Scale): 100%"
+            tvCharOffsetX.text = "Geser Kiri / Kanan Karakter (X): 0 dp"
+            tvCharOffsetY.text = "Geser Atas / Bawah Karakter (Y): 0 dp"
+            IslandBus.listener?.onCustomAppearanceChanged()
+            Toast.makeText(this, "Posisi & ukuran karakter direset", Toast.LENGTH_SHORT).show()
+        }
+
+        // Kontrol Custom Background Kapsul
+        switchCustomBg.isChecked = prefs.getBoolean("custom_bg_enabled", false)
+        switchCustomBg.setOnCheckedChangeListener { _, isChecked ->
+            val bgFile = File(filesDir, "custom_island_bg.png")
+            if (isChecked && !bgFile.exists()) {
+                switchCustomBg.isChecked = false
+                Toast.makeText(this, "Pilih gambar background dari galeri dulu", Toast.LENGTH_SHORT).show()
+                pickBgLauncher.launch("image/*")
+            } else {
+                prefs.edit().putBoolean("custom_bg_enabled", isChecked).apply()
+                updateCustomStatusTexts()
+                IslandBus.listener?.onCustomAppearanceChanged()
             }
         }
 
@@ -179,68 +241,7 @@ class MainActivity : AppCompatActivity() {
             pickBgLauncher.launch("image/*")
         }
 
-        btnPickCustomShape.setOnClickListener {
-            pickShapeLauncher.launch("image/*")
-        }
-
-        // Scale & Posisi Custom Shape (50% - 160%, X: -80..80 dp, Y: -60..60 dp)
-        val savedScale = prefs.getInt("shape_scale_pct", 100).coerceIn(50, 160)
-        seekShapeScale.progress = savedScale - 50
-        tvShapeScale.text = "Scale Custom Shape: $savedScale%"
-        seekShapeScale.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                val realScale = 50 + progress
-                tvShapeScale.text = "Scale Custom Shape: $realScale%"
-                prefs.edit().putInt("shape_scale_pct", realScale).apply()
-                IslandBus.listener?.onCustomAppearanceChanged()
-            }
-            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
-            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
-        })
-
-        val savedShapeX = prefs.getInt("shape_offset_x", 0).coerceIn(-80, 80)
-        seekShapeOffsetX.progress = savedShapeX + 80
-        tvShapeOffsetX.text = "Posisi X Shape: $savedShapeX dp"
-        seekShapeOffsetX.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                val realX = progress - 80
-                tvShapeOffsetX.text = "Posisi X Shape: $realX dp"
-                prefs.edit().putInt("shape_offset_x", realX).apply()
-                IslandBus.listener?.onCustomAppearanceChanged()
-            }
-            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
-            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
-        })
-
-        val savedShapeY = prefs.getInt("shape_offset_y", 0).coerceIn(-60, 60)
-        seekShapeOffsetY.progress = savedShapeY + 60
-        tvShapeOffsetY.text = "Posisi Y Shape: $savedShapeY dp"
-        seekShapeOffsetY.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                val realY = progress - 60
-                tvShapeOffsetY.text = "Posisi Y Shape: $realY dp"
-                prefs.edit().putInt("shape_offset_y", realY).apply()
-                IslandBus.listener?.onCustomAppearanceChanged()
-            }
-            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
-            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
-        })
-
-        btnResetShape.setOnClickListener {
-            prefs.edit()
-                .putInt("shape_scale_pct", 100)
-                .putInt("shape_offset_x", 0)
-                .putInt("shape_offset_y", 0)
-                .apply()
-            seekShapeScale.progress = 50
-            seekShapeOffsetX.progress = 80
-            seekShapeOffsetY.progress = 60
-            tvShapeScale.text = "Scale Custom Shape: 100%"
-            tvShapeOffsetX.text = "Posisi X Shape: 0 dp"
-            tvShapeOffsetY.text = "Posisi Y Shape: 0 dp"
-            IslandBus.listener?.onCustomAppearanceChanged()
-            Toast.makeText(this, "Scale & posisi shape direset", Toast.LENGTH_SHORT).show()
-        }
+        updateCustomStatusTexts()
 
         // Kalibrasi Posisi Y
         val savedY = prefs.getInt("pos_y", 10)
@@ -324,7 +325,7 @@ class MainActivity : AppCompatActivity() {
             IslandBus.postNotification(
                 NotifPayload(
                     title = "Pesan Simulasi",
-                    text = "Halo! Ini contoh tampilan notifikasi dengan tema baru.",
+                    text = "Halo! Ini contoh tampilan notifikasi dengan maskot karakter.",
                     appName = "Dynamic Island"
                 )
             )
@@ -348,25 +349,48 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun updateCustomStatusText() {
-        val prefs = getSharedPreferences("island_prefs", Context.MODE_PRIVATE)
-        val mode = prefs.getString("custom_visual_mode", "default")
-        val hasBg = File(filesDir, "custom_island_bg.png").exists()
-        val hasShape = File(filesDir, "custom_island_shape.png").exists()
+    override fun onResume() {
+        super.onResume()
+        refreshToggleServiceButton()
+    }
 
-        tvCustomModeStatus.text = when (mode) {
-            "background" -> if (hasBg) {
-                "Mode Aktif: Custom Background (Semua Kondisi)"
-            } else {
-                "Mode Aktif: Custom Background (Belum ada gambar)"
-            }
-            "shape" -> if (hasShape) {
-                "Mode Aktif: Custom Shape (Khusus Mode Idle)"
-            } else {
-                "Mode Aktif: Custom Shape (Belum ada PNG)"
-            }
-            else -> "Mode Aktif: Default (Hitam Polos)"
+    private fun refreshToggleServiceButton() {
+        if (!::btnToggleService.isInitialized) return
+        if (OverlayService.isRunning) {
+            btnToggleService.text = "Matikan Dynamic Island"
+            btnToggleService.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#FF453A"))
+            btnToggleService.setTextColor(Color.WHITE)
+        } else {
+            btnToggleService.text = "Jalankan Dynamic Island"
+            btnToggleService.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#30D158"))
+            btnToggleService.setTextColor(Color.BLACK)
         }
+    }
+
+    private fun updateCustomStatusTexts() {
+        val prefs = getSharedPreferences("island_prefs", Context.MODE_PRIVATE)
+        val charEnabled = prefs.getBoolean("char_enabled", false)
+        val hasChar = File(filesDir, "custom_island_char.png").exists()
+
+        tvCharStatus.text = when {
+            charEnabled && hasChar -> "Status: Aktif (Karakter PNG terpasang)"
+            hasChar -> "Status: Nonaktif (Gambar tersimpan)"
+            else -> "Status: Nonaktif (Belum ada karakter)"
+        }
+        tvCharStatus.setTextColor(
+            Color.parseColor(if (charEnabled && hasChar) "#30D158" else "#8E8E93")
+        )
+
+        val bgEnabled = prefs.getBoolean("custom_bg_enabled", false)
+        val hasBg = File(filesDir, "custom_island_bg.png").exists()
+        tvBgStatus.text = when {
+            bgEnabled && hasBg -> "Background: Custom Gambar Aktif"
+            hasBg -> "Background: Hitam Default (Gambar tersimpan)"
+            else -> "Background: Hitam Default"
+        }
+        tvBgStatus.setTextColor(
+            Color.parseColor(if (bgEnabled && hasBg) "#30D158" else "#8E8E93")
+        )
     }
 
     private fun saveNormalizedImage(uri: Uri, targetFilename: String, maxWidth: Int): Boolean {
@@ -392,20 +416,5 @@ class MainActivity : AppCompatActivity() {
         } catch (_: Exception) {
             false
         }
-    }
-
-    private fun isNotificationServiceEnabled(): Boolean {
-        val pkgName = packageName
-        val flat = Settings.Secure.getString(contentResolver, "enabled_notification_listeners")
-        if (!TextUtils.isEmpty(flat)) {
-            val names = flat.split(":")
-            for (name in names) {
-                val cn = ComponentName.unflattenFromString(name)
-                if (cn != null && TextUtils.equals(pkgName, cn.packageName)) {
-                    return true
-                }
-            }
-        }
-        return false
     }
 }

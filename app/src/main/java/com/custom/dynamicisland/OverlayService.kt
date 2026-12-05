@@ -56,6 +56,11 @@ import kotlin.random.Random
 
 class OverlayService : Service(), IslandBus.Listener {
 
+    companion object {
+        var isRunning: Boolean = false
+            private set
+    }
+
     private sealed class CarouselItem {
         data class Notif(val payload: NotifPayload) : CarouselItem()
         data class Media(val payload: MediaPayload) : CarouselItem()
@@ -69,7 +74,7 @@ class OverlayService : Service(), IslandBus.Listener {
     private lateinit var capsuleContainer: FrameLayout
     private lateinit var ivCapsuleCustomBg: ImageView
     private lateinit var viewCapsuleBgScrim: View
-    private lateinit var ivIdleCustomShape: ImageView
+    private lateinit var ivCustomCharacter: ImageView
     private lateinit var capsuleContentWrapper: LinearLayout
 
     private lateinit var layoutCompact: LinearLayout
@@ -126,7 +131,7 @@ class OverlayService : Service(), IslandBus.Listener {
     private var widthAnimator: ValueAnimator? = null
 
     private var customBgBitmap: Bitmap? = null
-    private var customShapeBitmap: Bitmap? = null
+    private var customCharBitmap: Bitmap? = null
 
     private var hasInitializedBattery = false
     private var wasCharging = false
@@ -264,6 +269,7 @@ class OverlayService : Service(), IslandBus.Listener {
 
     override fun onCreate() {
         super.onCreate()
+        isRunning = true
         startForegroundNotification()
         loadCustomBitmapsFromStorage()
         setupOverlayView()
@@ -281,6 +287,7 @@ class OverlayService : Service(), IslandBus.Listener {
 
     override fun onDestroy() {
         super.onDestroy()
+        isRunning = false
         IslandBus.listener = null
         handler.removeCallbacks(autoCollapseRunnable)
         handler.removeCallbacks(autoHideChargingRunnable)
@@ -332,10 +339,10 @@ class OverlayService : Service(), IslandBus.Listener {
             null
         }
 
-        val shapeFile = File(filesDir, "custom_island_shape.png")
-        customShapeBitmap = if (shapeFile.exists()) {
+        val charFile = File(filesDir, "custom_island_char.png")
+        customCharBitmap = if (charFile.exists()) {
             try {
-                BitmapFactory.decodeFile(shapeFile.absolutePath)
+                BitmapFactory.decodeFile(charFile.absolutePath)
             } catch (_: Exception) {
                 null
             }
@@ -344,17 +351,36 @@ class OverlayService : Service(), IslandBus.Listener {
         }
     }
 
-    private fun applyShapeTransform() {
+    /**
+     * Menempelkan karakter PNG pada tepi kanan-atas kapsul sehingga otomatis
+     * ikut bergeser mulus saat lebar kapsul membesar atau mengecil (Opsi A).
+     */
+    private fun updateCharacterPlacement(capsuleWidthPx: Int) {
         val prefs = getSharedPreferences("island_prefs", Context.MODE_PRIVATE)
-        val scalePct = prefs.getInt("shape_scale_pct", 100).coerceIn(50, 160)
-        val offsetX = prefs.getInt("shape_offset_x", 0).coerceIn(-80, 80)
-        val offsetY = prefs.getInt("shape_offset_y", 0).coerceIn(-60, 60)
+        val charEnabled = prefs.getBoolean("char_enabled", false)
+
+        if (!charEnabled || customCharBitmap == null) {
+            ivCustomCharacter.visibility = View.GONE
+            return
+        }
+
+        val scalePct = prefs.getInt("char_scale_pct", 100).coerceIn(40, 180)
+        val offsetX = prefs.getInt("char_offset_x", 0).coerceIn(-120, 120)
+        val offsetY = prefs.getInt("char_offset_y", 0).coerceIn(-60, 60)
+
+        ivCustomCharacter.setImageBitmap(customCharBitmap)
+        ivCustomCharacter.visibility = View.VISIBLE
 
         val scale = scalePct / 100f
-        ivIdleCustomShape.scaleX = scale
-        ivIdleCustomShape.scaleY = scale
-        ivIdleCustomShape.translationX = dpToPx(offsetX).toFloat()
-        ivIdleCustomShape.translationY = dpToPx(offsetY).toFloat()
+        ivCustomCharacter.scaleX = scale
+        ivCustomCharacter.scaleY = scale
+
+        // Jangkar default di bagian kanan-atas kapsul agar nangkring manis di tepi kapsul
+        val anchorX = (capsuleWidthPx * 0.32f) + dpToPx(offsetX).toFloat()
+        val anchorY = -dpToPx(13).toFloat() + dpToPx(offsetY).toFloat()
+
+        ivCustomCharacter.translationX = anchorX
+        ivCustomCharacter.translationY = anchorY
     }
 
     private fun setupOverlayView() {
@@ -363,7 +389,7 @@ class OverlayService : Service(), IslandBus.Listener {
         capsuleContainer = rootView.findViewById(R.id.capsuleContainer)
         ivCapsuleCustomBg = rootView.findViewById(R.id.ivCapsuleCustomBg)
         viewCapsuleBgScrim = rootView.findViewById(R.id.viewCapsuleBgScrim)
-        ivIdleCustomShape = rootView.findViewById(R.id.ivIdleCustomShape)
+        ivCustomCharacter = rootView.findViewById(R.id.ivCustomCharacter)
         capsuleContentWrapper = rootView.findViewById(R.id.capsuleContentWrapper)
 
         layoutCompact = rootView.findViewById(R.id.layoutCompact)
@@ -425,7 +451,7 @@ class OverlayService : Service(), IslandBus.Listener {
 
         capsuleContainer.outlineProvider = object : ViewOutlineProvider() {
             override fun getOutline(v: View, outline: Outline) {
-                val radius = if (isExpanded) dpToPx(28).toFloat() else dpToPx(34).toFloat()
+                val radius = if (isExpanded) dpToPx(26).toFloat() else dpToPx(34).toFloat()
                 outline.setRoundRect(0, 0, v.width, v.height, radius)
             }
         }
@@ -542,40 +568,23 @@ class OverlayService : Service(), IslandBus.Listener {
 
     private fun applyCustomAppearance(isCurrentlyIdle: Boolean) {
         val prefs = getSharedPreferences("island_prefs", Context.MODE_PRIVATE)
-        val mode = prefs.getString("custom_visual_mode", "default") ?: "default"
+        val useCustomBg = prefs.getBoolean("custom_bg_enabled", false) && customBgBitmap != null
+        val cornerRadiusPx = if (isExpanded) dpToPx(26).toFloat() else dpToPx(34).toFloat()
 
-        val useCustomBg = mode == "background" && customBgBitmap != null
-        val useCustomShape = mode == "shape" && isCurrentlyIdle && customShapeBitmap != null
+        capsuleContentWrapper.visibility = View.VISIBLE
+        capsuleContainer.clipToOutline = true
+        capsuleContainer.elevation = dpToPx(8).toFloat()
 
-        val cornerRadiusPx = if (isExpanded) dpToPx(28).toFloat() else dpToPx(34).toFloat()
-
-        if (useCustomShape) {
-            capsuleContainer.background = null
-            capsuleContainer.clipToOutline = false
-            capsuleContainer.elevation = 0f
-
-            ivCapsuleCustomBg.visibility = View.GONE
-            viewCapsuleBgScrim.visibility = View.GONE
-
-            ivIdleCustomShape.setImageBitmap(customShapeBitmap)
-            applyShapeTransform()
-            ivIdleCustomShape.visibility = View.VISIBLE
-            capsuleContentWrapper.visibility = View.GONE
-        } else if (useCustomBg) {
+        if (useCustomBg) {
             capsuleContainer.background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = cornerRadiusPx
                 setColor(Color.BLACK)
                 setStroke(dpToPx(1), Color.parseColor("#38FFFFFF"))
             }
-            capsuleContainer.clipToOutline = true
-            capsuleContainer.elevation = dpToPx(8).toFloat()
             capsuleContainer.invalidateOutline()
 
-            ivIdleCustomShape.visibility = View.GONE
-            capsuleContentWrapper.visibility = View.VISIBLE
-
-            val targetBgHeight = if (isExpanded) dpToPx(148) else dpToPx(32)
+            val targetBgHeight = if (isExpanded) dpToPx(142) else dpToPx(28)
             ivCapsuleCustomBg.layoutParams = FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 targetBgHeight
@@ -600,15 +609,14 @@ class OverlayService : Service(), IslandBus.Listener {
                 setColor(Color.BLACK)
                 setStroke(dpToPx(1), Color.parseColor("#242426"))
             }
-            capsuleContainer.clipToOutline = true
-            capsuleContainer.elevation = dpToPx(8).toFloat()
             capsuleContainer.invalidateOutline()
 
             ivCapsuleCustomBg.visibility = View.GONE
             viewCapsuleBgScrim.visibility = View.GONE
-            ivIdleCustomShape.visibility = View.GONE
-            capsuleContentWrapper.visibility = View.VISIBLE
         }
+
+        val currentW = capsuleContainer.layoutParams?.width?.takeIf { it > 0 } ?: dpToPx(38)
+        updateCharacterPlacement(currentW)
     }
 
     private fun createCircleButtonDrawable(colorHex: String): GradientDrawable {
@@ -1282,7 +1290,7 @@ class OverlayService : Service(), IslandBus.Listener {
         layoutCharging.alpha = 0f
         layoutCharging.animate().alpha(1f).setDuration(200L).start()
 
-        capsuleContainer.layoutParams.height = dpToPx(32)
+        capsuleContainer.layoutParams.height = dpToPx(28)
         animateCapsuleWidth(dpToPx(264), bounce = true)
 
         handler.postDelayed(autoHideChargingRunnable, 3600L)
@@ -1309,7 +1317,7 @@ class OverlayService : Service(), IslandBus.Listener {
         showingChargingPopup = false
         layoutCharging.visibility = View.GONE
         layoutCompact.visibility = View.VISIBLE
-        capsuleContainer.layoutParams.height = dpToPx(30)
+        capsuleContainer.layoutParams.height = dpToPx(26)
         updateCompactState(animate = true)
     }
 
@@ -1369,7 +1377,7 @@ class OverlayService : Service(), IslandBus.Listener {
                 layoutExpanded.visibility = View.GONE
                 layoutCharging.visibility = View.GONE
                 layoutCompact.visibility = View.VISIBLE
-                capsuleContainer.layoutParams.height = dpToPx(30)
+                capsuleContainer.layoutParams.height = dpToPx(26)
             }
             rootView.visibility = View.GONE
         } else {
@@ -1387,8 +1395,10 @@ class OverlayService : Service(), IslandBus.Listener {
             duration = if (bounce) 380L else 240L
             interpolator = if (bounce) OvershootInterpolator(1.06f) else DecelerateInterpolator()
             addUpdateListener { anim ->
-                capsuleContainer.layoutParams.width = anim.animatedValue as Int
+                val w = anim.animatedValue as Int
+                capsuleContainer.layoutParams.width = w
                 capsuleContainer.requestLayout()
+                updateCharacterPlacement(w)
             }
             start()
         }
@@ -1399,7 +1409,8 @@ class OverlayService : Service(), IslandBus.Listener {
         val posY = prefs.getInt("pos_y", 10)
         val posX = prefs.getInt("pos_x", 0)
 
-        params.y = posY
+        // Kompensasi paddingTop 18dp dari rootOverlayContainer agar posY tetap konsisten
+        params.y = posY - dpToPx(18)
         params.x = posX
         if (!isExpanded && !showingChargingPopup) {
             updateCompactState(animate = false)
@@ -1445,7 +1456,7 @@ class OverlayService : Service(), IslandBus.Listener {
         layoutExpanded.visibility = View.GONE
         layoutCharging.visibility = View.GONE
         layoutCompact.visibility = View.VISIBLE
-        capsuleContainer.layoutParams.height = dpToPx(30)
+        capsuleContainer.layoutParams.height = dpToPx(26)
         updateCompactState(animate = true)
     }
 
@@ -1484,6 +1495,7 @@ class OverlayService : Service(), IslandBus.Listener {
             } else {
                 capsuleContainer.layoutParams.width = targetW
                 capsuleContainer.requestLayout()
+                updateCharacterPlacement(targetW)
             }
         } else if (latestNotif != null) {
             applyCustomAppearance(isCurrentlyIdle = false)
@@ -1513,6 +1525,7 @@ class OverlayService : Service(), IslandBus.Listener {
             } else {
                 capsuleContainer.layoutParams.width = targetW
                 capsuleContainer.requestLayout()
+                updateCharacterPlacement(targetW)
             }
         } else if (live != null) {
             applyCustomAppearance(isCurrentlyIdle = false)
@@ -1542,6 +1555,7 @@ class OverlayService : Service(), IslandBus.Listener {
             } else {
                 capsuleContainer.layoutParams.width = targetW
                 capsuleContainer.requestLayout()
+                updateCharacterPlacement(targetW)
             }
         } else if (media != null) {
             applyCustomAppearance(isCurrentlyIdle = false)
@@ -1573,6 +1587,7 @@ class OverlayService : Service(), IslandBus.Listener {
             } else {
                 capsuleContainer.layoutParams.width = targetW
                 capsuleContainer.requestLayout()
+                updateCharacterPlacement(targetW)
             }
         } else {
             applyCustomAppearance(isCurrentlyIdle = true)
@@ -1591,6 +1606,7 @@ class OverlayService : Service(), IslandBus.Listener {
             } else {
                 capsuleContainer.layoutParams.width = idleW
                 capsuleContainer.requestLayout()
+                updateCharacterPlacement(idleW)
             }
         }
     }
