@@ -14,7 +14,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Dynamic Island"
+            android:text="Dynamic Island v2.0"
             android:textColor="#FFFFFF"
             android:textSize="24sp"
             android:textStyle="bold" />
@@ -24,11 +24,11 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
             android:layout_marginBottom="20dp"
-            android:text="Redmi Note 10 Pro • MIUI Android 13"
+            android:text="Custom Character • Universal Android"
             android:textColor="#8E8E93"
             android:textSize="13sp" />
 
-        <!-- KARTU IZIN & LAYANAN -->
+        <!-- KARTU 1: IZIN & KONTROL UTAMA -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -39,7 +39,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="1. Izin Sistem &amp; Layanan"
+                android:text="1. Izin Sistem &amp; Kontrol Utama"
                 android:textColor="#FFFFFF"
                 android:textSize="16sp"
                 android:textStyle="bold" />
@@ -56,7 +56,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:text="2. Aktifkan Layanan Aksesibilitas (Tampil di Status Bar)" />
+                android:text="2. Aktifkan Layanan Aksesibilitas (Status Bar)" />
 
             <Button
                 android:id="@+id/btnPermNotif"
@@ -76,7 +76,7 @@
                 android:textStyle="bold" />
         </LinearLayout>
 
-        <!-- KARTU KUSTOMISASI GAMBAR & TAMPILAN -->
+        <!-- KARTU 2: CUSTOM CHARACTER (MASKOT PNG) -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -85,147 +85,158 @@
             android:orientation="vertical"
             android:padding="16dp">
 
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="2. Kustomisasi Tampilan (Galeri HP)"
-                android:textColor="#FFFFFF"
-                android:textSize="16sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/tvCustomModeStatus"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:text="Mode Aktif: Default (Hitam Polos)"
-                android:textColor="#30D158"
-                android:textSize="12sp" />
-
-            <RadioGroup
-                android:id="@+id/rgCustomVisualMode"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:orientation="vertical">
-
-                <RadioButton
-                    android:id="@+id/rbModeDefault"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="Default (Kapsul Hitam Standar)"
-                    android:textColor="#FFFFFF"
-                    android:textSize="13sp" />
-
-                <RadioButton
-                    android:id="@+id/rbModeCustomBg"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="Custom Background (Semua Kondisi • 960×360 px)"
-                    android:textColor="#FFFFFF"
-                    android:textSize="13sp" />
-
-                <RadioButton
-                    android:id="@+id/rbModeCustomShape"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="Custom Shape (Khusus Mode Idle • PNG Transparan)"
-                    android:textColor="#FFFFFF"
-                    android:textSize="13sp" />
-            </RadioGroup>
-
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
+                android:gravity="center_vertical"
                 android:orientation="horizontal">
 
-                <Button
-                    android:id="@+id/btnPickCustomBg"
+                <TextView
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginEnd="6dp"
                     android:layout_weight="1"
-                    android:text="Pilih Background"
-                    android:textSize="12sp" />
+                    android:text="2. Custom Character (PNG)"
+                    android:textColor="#FFFFFF"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
 
-                <Button
-                    android:id="@+id/btnPickCustomShape"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="6dp"
-                    android:layout_weight="1"
-                    android:text="Pilih Shape (PNG)"
-                    android:textSize="12sp" />
+                <Switch
+                    android:id="@+id/switchCustomChar"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content" />
             </LinearLayout>
 
-            <!-- PENGATURAN SCALE & POSISI CUSTOM SHAPE -->
             <TextView
-                android:id="@+id/tvShapeScale"
+                android:id="@+id/tvCharStatus"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="14dp"
-                android:text="Scale Custom Shape: 100%"
+                android:layout_marginTop="4dp"
+                android:text="Status: Nonaktif (Belum ada karakter)"
+                android:textColor="#8E8E93"
+                android:textSize="12sp" />
+
+            <Button
+                android:id="@+id/btnPickCustomChar"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:text="Pilih Gambar Karakter (PNG Transparan)"
+                android:textSize="12sp" />
+
+            <TextView
+                android:id="@+id/tvCharScale"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="Ukuran Karakter (Scale): 100%"
                 android:textColor="#AEAEB2"
                 android:textSize="13sp" />
 
             <SeekBar
-                android:id="@+id/seekShapeScale"
+                android:id="@+id/seekCharScale"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:max="110"
-                android:progress="50" />
+                android:max="140"
+                android:progress="60" />
 
             <TextView
-                android:id="@+id/tvShapeOffsetX"
+                android:id="@+id/tvCharOffsetX"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:text="Posisi X Shape: 0 dp"
+                android:text="Geser Kiri / Kanan Karakter (X): 0 dp"
                 android:textColor="#AEAEB2"
                 android:textSize="13sp" />
 
             <SeekBar
-                android:id="@+id/seekShapeOffsetX"
+                android:id="@+id/seekCharOffsetX"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:max="160"
-                android:progress="80" />
+                android:max="240"
+                android:progress="120" />
 
             <TextView
-                android:id="@+id/tvShapeOffsetY"
+                android:id="@+id/tvCharOffsetY"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:text="Posisi Y Shape: 0 dp"
+                android:text="Geser Atas / Bawah Karakter (Y): 0 dp"
                 android:textColor="#AEAEB2"
                 android:textSize="13sp" />
 
             <SeekBar
-                android:id="@+id/seekShapeOffsetY"
+                android:id="@+id/seekCharOffsetY"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:max="120"
                 android:progress="60" />
 
             <Button
-                android:id="@+id/btnResetShape"
+                android:id="@+id/btnResetChar"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:text="Reset Scale &amp; Posisi Shape"
+                android:text="Reset Posisi &amp; Ukuran Karakter"
                 android:textSize="12sp" />
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:text="Tips: Background ideal 960×360 px (rasio 8:3). Shape ideal 480×120 px atau 360×120 px berlatar transparan."
+                android:layout_marginTop="6dp"
+                android:text="Karakter otomatis menempel di tepi kapsul dan ikut bergeser saat kapsul membesar atau mengecil."
                 android:textColor="#8E8E93"
                 android:textSize="11sp" />
         </LinearLayout>
 
-        <!-- KARTU KALIBRASI POSISI & UKURAN -->
+        <!-- KARTU 3: CUSTOM BACKGROUND KAPSUL -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:background="#1C1C1E"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="3. Custom Background Kapsul"
+                    android:textColor="#FFFFFF"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
+
+                <Switch
+                    android:id="@+id/switchCustomBg"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/tvBgStatus"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="Background: Hitam Default"
+                android:textColor="#8E8E93"
+                android:textSize="12sp" />
+
+            <Button
+                android:id="@+id/btnPickCustomBg"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:text="Pilih Gambar Background dari Galeri"
+                android:textSize="12sp" />
+        </LinearLayout>
+
+        <!-- KARTU 4: KALIBRASI POSISI & UKURAN -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -237,7 +248,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="3. Kalibrasi Posisi &amp; Ukuran"
+                android:text="4. Kalibrasi Posisi &amp; Lebar"
                 android:textColor="#FFFFFF"
                 android:textSize="16sp"
                 android:textStyle="bold" />
@@ -315,7 +326,7 @@
                 android:textSize="12sp" />
         </LinearLayout>
 
-        <!-- KARTU UJI COBA -->
+        <!-- KARTU 5: UJI COBA SIMULASI -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -327,7 +338,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="4. Uji Coba Simulasi"
+                android:text="5. Uji Coba Simulasi"
                 android:textColor="#FFFFFF"
                 android:textSize="16sp"
                 android:textStyle="bold" />

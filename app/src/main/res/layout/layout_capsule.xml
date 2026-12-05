@@ -1,72 +1,74 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/rootOverlayContainer"
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
-    android:padding="4dp">
+    android:clipChildren="false"
+    android:clipToPadding="false"
+    android:paddingTop="18dp"
+    android:paddingBottom="8dp"
+    android:paddingStart="24dp"
+    android:paddingEnd="24dp">
 
+    <!-- KAPSUL UTAMA -->
     <FrameLayout
         android:id="@+id/capsuleContainer"
         android:layout_width="38dp"
-        android:layout_height="30dp"
+        android:layout_height="26dp"
         android:layout_gravity="top|center_horizontal"
+        android:background="#000000"
+        android:clipChildren="true"
         android:clipToOutline="true"
         android:elevation="8dp">
 
-        <!-- LAPISAN GAMBAR CUSTOM BACKGROUND -->
+        <!-- GAMBAR BACKGROUND KUSTOM (FULL AREA KAPSUL) -->
         <ImageView
             android:id="@+id/ivCapsuleCustomBg"
             android:layout_width="0dp"
             android:layout_height="0dp"
-            android:contentDescription="false"
+            android:adjustViewBounds="false"
             android:scaleType="centerCrop"
             android:visibility="gone" />
 
-        <!-- LAPISAN GELAP TIPIS (SCRIM) AGAR TEKS & IKON TETAP JELAS -->
+        <!-- OVERLAY GELAP AGAR TEKS & IKON TETAP KONTRAS -->
         <View
             android:id="@+id/viewCapsuleBgScrim"
             android:layout_width="0dp"
             android:layout_height="0dp"
+            android:background="#80000000"
             android:visibility="gone" />
 
-        <!-- GAMBAR CUSTOM SHAPE (KHUSUS MODE IDLE) -->
-        <ImageView
-            android:id="@+id/ivIdleCustomShape"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:contentDescription="Bentuk Kustom Mode Idle"
-            android:scaleType="fitCenter"
-            android:visibility="gone" />
-
-        <!-- WADAH KONTEN UTAMA -->
+        <!-- KONTEN UTAMA KAPSUL -->
         <LinearLayout
             android:id="@+id/capsuleContentWrapper"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:gravity="center"
-            android:orientation="vertical"
-            android:paddingHorizontal="6dp"
-            android:paddingVertical="3dp">
+            android:gravity="center_vertical"
+            android:orientation="vertical">
 
-            <!-- MODE RINGKAS (COMPACT) -->
+            <!-- MODE COMPACT (IDLE / MUSIK / NOTIFIKASI / LIVE ACTIVITY) -->
             <LinearLayout
                 android:id="@+id/layoutCompact"
                 android:layout_width="match_parent"
-                android:layout_height="match_parent"
+                android:layout_height="26dp"
                 android:gravity="center_vertical"
-                android:orientation="horizontal">
+                android:orientation="horizontal"
+                android:paddingStart="6dp"
+                android:paddingEnd="6dp">
 
+                <!-- PIRINGAN HITAM VINYL / AVATAR / IKON LIVE -->
                 <FrameLayout
                     android:id="@+id/vinylCompactContainer"
-                    android:layout_width="20dp"
-                    android:layout_height="20dp"
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
                     android:visibility="gone">
 
                     <ImageView
                         android:id="@+id/ivCompactLeft"
-                        android:layout_width="20dp"
-                        android:layout_height="20dp"
-                        android:contentDescription="Ikon Status"
-                        android:scaleType="centerCrop" />
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:scaleType="centerCrop"
+                        android:src="@drawable/ic_music" />
 
                     <View
                         android:id="@+id/viewCompactVinylHole"
@@ -77,132 +79,137 @@
                 </FrameLayout>
 
                 <View
-                    android:id="@+id/viewCompactSpacer"
                     android:layout_width="0dp"
                     android:layout_height="1dp"
                     android:layout_weight="1" />
 
-                <TextView
-                    android:id="@+id/tvCompactLive"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="4dp"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:maxWidth="84dp"
-                    android:text="0:00"
-                    android:textColor="#FFFFFF"
-                    android:textSize="11sp"
-                    android:textStyle="bold"
-                    android:visibility="gone" />
-
+                <!-- BADGE JUMLAH NOTIFIKASI -->
                 <TextView
                     android:id="@+id/tvCompactBadge"
                     android:layout_width="wrap_content"
-                    android:layout_height="18dp"
+                    android:layout_height="16dp"
                     android:gravity="center"
-                    android:minWidth="18dp"
-                    android:paddingHorizontal="5dp"
+                    android:minWidth="16dp"
+                    android:paddingStart="4dp"
+                    android:paddingEnd="4dp"
                     android:text="1"
                     android:textColor="#FFFFFF"
                     android:textSize="10sp"
                     android:textStyle="bold"
                     android:visibility="gone" />
 
+                <!-- TEKS LIVE ACTIVITY COMPACT (TIMER / TELEPON / NAVIGASI) -->
+                <TextView
+                    android:id="@+id/tvCompactLive"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="0:00"
+                    android:textColor="#30D158"
+                    android:textSize="11sp"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
+
+                <!-- EQUALIZER MUSIK ADAPTIF -->
                 <LinearLayout
                     android:id="@+id/layoutEqualizer"
                     android:layout_width="wrap_content"
-                    android:layout_height="14dp"
-                    android:gravity="center_vertical"
+                    android:layout_height="12dp"
+                    android:gravity="bottom"
                     android:orientation="horizontal"
                     android:visibility="gone">
 
                     <View
                         android:id="@+id/eqBar1"
-                        android:layout_width="3dp"
-                        android:layout_height="12dp"
+                        android:layout_width="2dp"
+                        android:layout_height="10dp"
                         android:layout_marginEnd="2dp"
-                        android:background="#30D158" />
+                        android:background="#1DB954" />
 
                     <View
                         android:id="@+id/eqBar2"
-                        android:layout_width="3dp"
+                        android:layout_width="2dp"
                         android:layout_height="12dp"
                         android:layout_marginEnd="2dp"
-                        android:background="#6CE58E" />
+                        android:background="#1DB954" />
 
                     <View
                         android:id="@+id/eqBar3"
-                        android:layout_width="3dp"
-                        android:layout_height="12dp"
-                        android:background="#30D158" />
+                        android:layout_width="2dp"
+                        android:layout_height="8dp"
+                        android:background="#1DB954" />
                 </LinearLayout>
             </LinearLayout>
 
-            <!-- POPUP CHARGING / BATERAI -->
+            <!-- MODE CHARGING POPUP -->
             <LinearLayout
                 android:id="@+id/layoutCharging"
                 android:layout_width="match_parent"
-                android:layout_height="match_parent"
+                android:layout_height="28dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:paddingHorizontal="6dp"
+                android:paddingStart="10dp"
+                android:paddingEnd="10dp"
                 android:visibility="gone">
 
                 <ImageView
                     android:id="@+id/ivChargingBolt"
                     android:layout_width="14dp"
-                    android:layout_height="14dp"
-                    android:contentDescription="Status Pengisian Daya" />
+                    android:layout_height="14dp" />
 
                 <TextView
                     android:id="@+id/tvChargingLabel"
-                    android:layout_width="0dp"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="6dp"
-                    android:layout_weight="1"
-                    android:ellipsize="end"
-                    android:maxLines="1"
+                    android:layout_marginStart="5dp"
                     android:text="Mengisi Daya"
                     android:textColor="#FFFFFF"
                     android:textSize="11sp"
                     android:textStyle="bold" />
+
+                <View
+                    android:layout_width="0dp"
+                    android:layout_height="1dp"
+                    android:layout_weight="1" />
 
                 <TextView
                     android:id="@+id/tvChargingPercent"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginEnd="6dp"
-                    android:text="0%"
+                    android:text="85%"
                     android:textColor="#30D158"
                     android:textSize="11sp"
                     android:textStyle="bold" />
 
                 <FrameLayout
                     android:id="@+id/viewBatteryTrack"
-                    android:layout_width="25dp"
-                    android:layout_height="11dp"
+                    android:layout_width="24dp"
+                    android:layout_height="12dp"
                     android:padding="2dp">
 
                     <View
                         android:id="@+id/viewBatteryFill"
-                        android:layout_width="6dp"
+                        android:layout_width="18dp"
                         android:layout_height="match_parent"
-                        android:layout_gravity="start|center_vertical" />
+                        android:background="#30D158" />
                 </FrameLayout>
             </LinearLayout>
 
-            <!-- MODE MELEBAR (EXPANDED / POPUP) -->
+            <!-- MODE EXPANDED (CAROUSEL NOTIFIKASI / MUSIK / LIVE ACTIVITY) -->
             <LinearLayout
                 android:id="@+id/layoutExpanded"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:paddingHorizontal="8dp"
-                android:paddingTop="6dp"
-                android:paddingBottom="8dp"
+                android:paddingStart="14dp"
+                android:paddingTop="12dp"
+                android:paddingEnd="14dp"
+                android:paddingBottom="10dp"
                 android:visibility="gone">
 
+                <!-- BARIS ATAS: AVATAR/VINYL + TEKS + TOMBOL -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -217,13 +224,13 @@
                             android:id="@+id/ivExpandedIcon"
                             android:layout_width="44dp"
                             android:layout_height="44dp"
-                            android:contentDescription="Ikon Detail"
-                            android:scaleType="centerCrop" />
+                            android:scaleType="centerCrop"
+                            android:src="@drawable/ic_notif" />
 
                         <View
                             android:id="@+id/viewExpandedVinylHole"
-                            android:layout_width="11dp"
-                            android:layout_height="11dp"
+                            android:layout_width="12dp"
+                            android:layout_height="12dp"
                             android:layout_gravity="center"
                             android:visibility="gone" />
 
@@ -232,7 +239,6 @@
                             android:layout_width="16dp"
                             android:layout_height="16dp"
                             android:layout_gravity="bottom|end"
-                            android:contentDescription="Lencana Aplikasi"
                             android:padding="1dp"
                             android:scaleType="centerCrop"
                             android:visibility="gone" />
@@ -241,7 +247,8 @@
                     <LinearLayout
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="10dp"
+                        android:layout_marginStart="11dp"
+                        android:layout_marginEnd="6dp"
                         android:layout_weight="1"
                         android:orientation="vertical">
 
@@ -250,9 +257,10 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:ellipsize="end"
+                            android:letterSpacing="0.04"
                             android:maxLines="1"
-                            android:text="SEKARANG"
-                            android:textColor="#30D158"
+                            android:text="PESAN MASUK"
+                            android:textColor="#8E8E93"
                             android:textSize="10sp"
                             android:textStyle="bold" />
 
@@ -275,125 +283,195 @@
                             android:layout_marginTop="1dp"
                             android:ellipsize="end"
                             android:maxLines="2"
-                            android:text="Keterangan"
-                            android:textColor="#AEAEB2"
+                            android:text="Isi pesan"
+                            android:textColor="#D1D1D6"
                             android:textSize="12sp" />
                     </LinearLayout>
 
-                    <!-- KONTROL PANGGILAN MASUK (TOLAK / TERIMA) -->
+                    <!-- KONTROL PANGGILAN MASUK -->
                     <LinearLayout
                         android:id="@+id/layoutIncomingCallControls"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="6dp"
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
                         android:visibility="gone">
 
                         <ImageView
                             android:id="@+id/btnDeclineCall"
-                            android:layout_width="36dp"
-                            android:layout_height="36dp"
+                            android:layout_width="34dp"
+                            android:layout_height="34dp"
                             android:layout_marginEnd="8dp"
-                            android:contentDescription="Tolak Panggilan"
-                            android:padding="8dp"
-                            android:rotation="135"
-                            android:src="@android:drawable/ic_menu_call"
+                            android:padding="7dp"
+                            android:src="@android:drawable/ic_menu_close_clear_cancel"
                             android:tint="#FFFFFF" />
 
                         <ImageView
                             android:id="@+id/btnAcceptCall"
-                            android:layout_width="36dp"
-                            android:layout_height="36dp"
-                            android:contentDescription="Terima Panggilan"
-                            android:padding="8dp"
+                            android:layout_width="34dp"
+                            android:layout_height="34dp"
+                            android:padding="7dp"
                             android:src="@android:drawable/ic_menu_call"
                             android:tint="#FFFFFF" />
                     </LinearLayout>
 
-                    <!-- KONTROL PANGGILAN AKTIF (AUDIO / TUTUP) -->
+                    <!-- KONTROL PANGGILAN AKTIF -->
                     <LinearLayout
                         android:id="@+id/layoutActiveCallControls"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="6dp"
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
                         android:visibility="gone">
 
                         <ImageView
                             android:id="@+id/btnToggleCallAudio"
-                            android:layout_width="36dp"
-                            android:layout_height="36dp"
+                            android:layout_width="32dp"
+                            android:layout_height="32dp"
                             android:layout_marginEnd="8dp"
-                            android:contentDescription="Mode Audio Panggilan"
-                            android:padding="8dp"
+                            android:padding="6dp"
                             android:src="@android:drawable/ic_lock_silent_mode_off"
                             android:tint="#FFFFFF" />
 
                         <ImageView
                             android:id="@+id/btnEndCall"
-                            android:layout_width="36dp"
-                            android:layout_height="36dp"
-                            android:contentDescription="Akhiri Panggilan"
-                            android:padding="8dp"
-                            android:rotation="135"
-                            android:src="@android:drawable/ic_menu_call"
+                            android:layout_width="32dp"
+                            android:layout_height="32dp"
+                            android:padding="6dp"
+                            android:src="@android:drawable/ic_menu_close_clear_cancel"
                             android:tint="#FFFFFF" />
+                    </LinearLayout>
+
+                    <!-- KONTROL MUSIK -->
+                    <LinearLayout
+                        android:id="@+id/layoutMediaControls"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:visibility="gone">
+
+                        <ImageView
+                            android:id="@+id/btnPrev"
+                            android:layout_width="28dp"
+                            android:layout_height="28dp"
+                            android:padding="4dp"
+                            android:src="@drawable/ic_prev" />
+
+                        <ImageView
+                            android:id="@+id/btnPlayPause"
+                            android:layout_width="34dp"
+                            android:layout_height="34dp"
+                            android:layout_marginStart="4dp"
+                            android:layout_marginEnd="4dp"
+                            android:padding="4dp"
+                            android:src="@drawable/ic_pause" />
+
+                        <ImageView
+                            android:id="@+id/btnNext"
+                            android:layout_width="28dp"
+                            android:layout_height="28dp"
+                            android:padding="4dp"
+                            android:src="@drawable/ic_next" />
                     </LinearLayout>
                 </LinearLayout>
 
-                <!-- TOMBOL PILL AKSI PESAN ALA iOS -->
+                <!-- SEEKBAR PROGRESS MUSIK -->
+                <LinearLayout
+                    android:id="@+id/layoutMediaSeek"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:visibility="gone">
+
+                    <TextView
+                        android:id="@+id/tvMediaElapsed"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="0:00"
+                        android:textColor="#8E8E93"
+                        android:textSize="10sp" />
+
+                    <SeekBar
+                        android:id="@+id/seekBarMedia"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="6dp"
+                        android:layout_marginEnd="6dp"
+                        android:layout_weight="1"
+                        android:max="1000"
+                        android:maxHeight="3dp"
+                        android:minHeight="3dp"
+                        android:paddingStart="4dp"
+                        android:paddingEnd="4dp" />
+
+                    <TextView
+                        android:id="@+id/tvMediaDuration"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="0:00"
+                        android:textColor="#8E8E93"
+                        android:textSize="10sp" />
+                </LinearLayout>
+
+                <!-- BARIS AKSI NOTIFIKASI -->
                 <LinearLayout
                     android:id="@+id/layoutNotifActions"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
+                    android:layout_marginTop="8dp"
+                    android:gravity="end|center_vertical"
                     android:orientation="horizontal"
                     android:visibility="gone">
 
                     <TextView
                         android:id="@+id/btnReplyNotif"
-                        android:layout_width="0dp"
-                        android:layout_height="34dp"
-                        android:layout_marginEnd="8dp"
-                        android:layout_weight="1"
+                        android:layout_width="wrap_content"
+                        android:layout_height="26dp"
+                        android:layout_marginEnd="6dp"
                         android:gravity="center"
+                        android:paddingStart="12dp"
+                        android:paddingEnd="12dp"
                         android:text="Balas"
                         android:textColor="#30D158"
-                        android:textSize="12sp"
+                        android:textSize="11sp"
                         android:textStyle="bold"
                         android:visibility="gone" />
 
                     <TextView
                         android:id="@+id/btnOpenNotif"
-                        android:layout_width="0dp"
-                        android:layout_height="34dp"
-                        android:layout_weight="1"
+                        android:layout_width="wrap_content"
+                        android:layout_height="26dp"
+                        android:layout_marginEnd="6dp"
                         android:gravity="center"
+                        android:paddingStart="12dp"
+                        android:paddingEnd="12dp"
                         android:text="Buka"
                         android:textColor="#FFFFFF"
-                        android:textSize="12sp"
+                        android:textSize="11sp"
                         android:textStyle="bold" />
 
                     <TextView
                         android:id="@+id/btnCloseCapsule"
-                        android:layout_width="74dp"
-                        android:layout_height="34dp"
-                        android:layout_marginStart="8dp"
+                        android:layout_width="wrap_content"
+                        android:layout_height="26dp"
                         android:gravity="center"
+                        android:paddingStart="12dp"
+                        android:paddingEnd="12dp"
                         android:text="Tutup"
-                        android:textColor="#AEAEB2"
-                        android:textSize="12sp"
+                        android:textColor="#8E8E93"
+                        android:textSize="11sp"
                         android:textStyle="bold" />
                 </LinearLayout>
 
-                <!-- KOLOM BALAS CEPAT (INLINE REPLY) -->
+                <!-- BARIS INPUT BALAS CEPAT -->
                 <LinearLayout
                     android:id="@+id/layoutReplyInput"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
+                    android:layout_marginTop="8dp"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
                     android:visibility="gone">
@@ -401,128 +479,55 @@
                     <EditText
                         android:id="@+id/etQuickReply"
                         android:layout_width="0dp"
-                        android:layout_height="36dp"
+                        android:layout_height="32dp"
+                        android:layout_marginEnd="6dp"
                         android:layout_weight="1"
-                        android:hint="Tulis balasan..."
+                        android:hint="Ketik balasan..."
                         android:imeOptions="actionSend"
-                        android:inputType="textCapSentences|textShortMessage"
+                        android:inputType="textCapSentences"
                         android:maxLines="1"
-                        android:paddingHorizontal="12dp"
+                        android:paddingStart="12dp"
+                        android:paddingEnd="12dp"
                         android:textColor="#FFFFFF"
                         android:textColorHint="#8E8E93"
                         android:textSize="12sp" />
 
                     <TextView
                         android:id="@+id/btnSendReply"
-                        android:layout_width="68dp"
-                        android:layout_height="36dp"
-                        android:layout_marginStart="8dp"
+                        android:layout_width="wrap_content"
+                        android:layout_height="32dp"
                         android:gravity="center"
+                        android:paddingStart="14dp"
+                        android:paddingEnd="14dp"
                         android:text="Kirim"
                         android:textColor="#000000"
-                        android:textSize="12sp"
+                        android:textSize="11sp"
                         android:textStyle="bold" />
                 </LinearLayout>
 
-                <!-- SEEKBAR & DURASI LAGU -->
-                <LinearLayout
-                    android:id="@+id/layoutMediaSeek"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:orientation="vertical"
-                    android:visibility="gone">
-
-                    <SeekBar
-                        android:id="@+id/seekBarMedia"
-                        android:layout_width="match_parent"
-                        android:layout_height="20dp"
-                        android:max="1000"
-                        android:paddingStart="4dp"
-                        android:paddingEnd="4dp"
-                        android:progress="0"
-                        android:progressBackgroundTint="#2C2C2E"
-                        android:progressTint="#FFFFFF"
-                        android:thumbTint="#FFFFFF" />
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal"
-                        android:paddingHorizontal="4dp">
-
-                        <TextView
-                            android:id="@+id/tvMediaElapsed"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="0:00"
-                            android:textColor="#8E8E93"
-                            android:textSize="10sp" />
-
-                        <View
-                            android:layout_width="0dp"
-                            android:layout_height="1dp"
-                            android:layout_weight="1" />
-
-                        <TextView
-                            android:id="@+id/tvMediaDuration"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="0:00"
-                            android:textColor="#8E8E93"
-                            android:textSize="10sp" />
-                    </LinearLayout>
-                </LinearLayout>
-
-                <!-- KONTROL PEMUTAR MUSIK -->
-                <LinearLayout
-                    android:id="@+id/layoutMediaControls"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:gravity="center"
-                    android:orientation="horizontal"
-                    android:visibility="gone">
-
-                    <ImageView
-                        android:id="@+id/btnPrev"
-                        android:layout_width="36dp"
-                        android:layout_height="36dp"
-                        android:contentDescription="Sebelumnya"
-                        android:padding="6dp"
-                        android:src="@android:drawable/ic_media_previous"
-                        android:tint="#FFFFFF" />
-
-                    <ImageView
-                        android:id="@+id/btnPlayPause"
-                        android:layout_width="42dp"
-                        android:layout_height="42dp"
-                        android:layout_marginHorizontal="18dp"
-                        android:contentDescription="Putar atau Jeda"
-                        android:padding="6dp"
-                        android:src="@android:drawable/ic_media_play"
-                        android:tint="#FFFFFF" />
-
-                    <ImageView
-                        android:id="@+id/btnNext"
-                        android:layout_width="36dp"
-                        android:layout_height="36dp"
-                        android:contentDescription="Berikutnya"
-                        android:padding="6dp"
-                        android:src="@android:drawable/ic_media_next"
-                        android:tint="#FFFFFF" />
-                </LinearLayout>
-
-                <!-- INDIKATOR TITIK HALAMAN CAROUSEL -->
+                <!-- INDIKATOR HALAMAN CAROUSEL -->
                 <LinearLayout
                     android:id="@+id/layoutPageDots"
-                    android:layout_width="match_parent"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
+                    android:layout_gravity="center_horizontal"
+                    android:layout_marginTop="8dp"
                     android:gravity="center"
                     android:orientation="horizontal"
                     android:visibility="gone" />
             </LinearLayout>
         </LinearLayout>
     </FrameLayout>
+
+    <!-- KARAKTER KUSTOM PNG (NANGKRING DI TEPI KAPSUL, OTOMATIS IKUT BERGESER) -->
+    <ImageView
+        android:id="@+id/ivCustomCharacter"
+        android:layout_width="34dp"
+        android:layout_height="34dp"
+        android:layout_gravity="top|center_horizontal"
+        android:adjustViewBounds="true"
+        android:elevation="10dp"
+        android:scaleType="fitCenter"
+        android:visibility="gone" />
+
 </FrameLayout>
