@@ -575,8 +575,20 @@ class OverlayService : Service(), IslandBus.Listener {
             ivIdleCustomShape.visibility = View.GONE
             capsuleContentWrapper.visibility = View.VISIBLE
 
+            val targetBgHeight = if (isExpanded) dpToPx(148) else dpToPx(32)
+            ivCapsuleCustomBg.layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                targetBgHeight
+            )
+            ivCapsuleCustomBg.scaleType = ImageView.ScaleType.CENTER_CROP
+            ivCapsuleCustomBg.adjustViewBounds = false
             ivCapsuleCustomBg.setImageBitmap(customBgBitmap)
             ivCapsuleCustomBg.visibility = View.VISIBLE
+
+            viewCapsuleBgScrim.layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                targetBgHeight
+            )
             viewCapsuleBgScrim.setBackgroundColor(
                 Color.parseColor(if (isExpanded) "#B3000000" else "#66000000")
             )
