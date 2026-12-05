@@ -344,6 +344,19 @@ class OverlayService : Service(), IslandBus.Listener {
         }
     }
 
+    private fun applyShapeTransform() {
+        val prefs = getSharedPreferences("island_prefs", Context.MODE_PRIVATE)
+        val scalePct = prefs.getInt("shape_scale_pct", 100).coerceIn(50, 160)
+        val offsetX = prefs.getInt("shape_offset_x", 0).coerceIn(-80, 80)
+        val offsetY = prefs.getInt("shape_offset_y", 0).coerceIn(-60, 60)
+
+        val scale = scalePct / 100f
+        ivIdleCustomShape.scaleX = scale
+        ivIdleCustomShape.scaleY = scale
+        ivIdleCustomShape.translationX = dpToPx(offsetX).toFloat()
+        ivIdleCustomShape.translationY = dpToPx(offsetY).toFloat()
+    }
+
     private fun setupOverlayView() {
         rootView = LayoutInflater.from(this).inflate(R.layout.layout_capsule, null)
 
@@ -412,7 +425,8 @@ class OverlayService : Service(), IslandBus.Listener {
 
         capsuleContainer.outlineProvider = object : ViewOutlineProvider() {
             override fun getOutline(v: View, outline: Outline) {
-                outline.setRoundRect(0, 0, v.width, v.height, dpToPx(34).toFloat())
+                val radius = if (isExpanded) dpToPx(28).toFloat() else dpToPx(34).toFloat()
+                outline.setRoundRect(0, 0, v.width, v.height, radius)
             }
         }
 
@@ -533,6 +547,8 @@ class OverlayService : Service(), IslandBus.Listener {
         val useCustomBg = mode == "background" && customBgBitmap != null
         val useCustomShape = mode == "shape" && isCurrentlyIdle && customShapeBitmap != null
 
+        val cornerRadiusPx = if (isExpanded) dpToPx(28).toFloat() else dpToPx(34).toFloat()
+
         if (useCustomShape) {
             capsuleContainer.background = null
             capsuleContainer.clipToOutline = false
@@ -542,34 +558,40 @@ class OverlayService : Service(), IslandBus.Listener {
             viewCapsuleBgScrim.visibility = View.GONE
 
             ivIdleCustomShape.setImageBitmap(customShapeBitmap)
+            applyShapeTransform()
             ivIdleCustomShape.visibility = View.VISIBLE
             capsuleContentWrapper.visibility = View.GONE
         } else if (useCustomBg) {
             capsuleContainer.background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                cornerRadius = dpToPx(34).toFloat()
+                cornerRadius = cornerRadiusPx
                 setColor(Color.BLACK)
                 setStroke(dpToPx(1), Color.parseColor("#38FFFFFF"))
             }
             capsuleContainer.clipToOutline = true
             capsuleContainer.elevation = dpToPx(8).toFloat()
+            capsuleContainer.invalidateOutline()
 
             ivIdleCustomShape.visibility = View.GONE
             capsuleContentWrapper.visibility = View.VISIBLE
 
             ivCapsuleCustomBg.setImageBitmap(customBgBitmap)
             ivCapsuleCustomBg.visibility = View.VISIBLE
-            // Lapisan gelap tipis aktif saat ada konten (notif/musik/expanded) agar teks putih tetap kontras
+            // Scrim lebih gelap saat expanded agar teks & kontrol selalu kontras dan tidak terganggu gambar
+            viewCapsuleBgScrim.setBackgroundColor(
+                Color.parseColor(if (isExpanded) "#B3000000" else "#66000000")
+            )
             viewCapsuleBgScrim.visibility = if (isCurrentlyIdle) View.GONE else View.VISIBLE
         } else {
             capsuleContainer.background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                cornerRadius = dpToPx(34).toFloat()
+                cornerRadius = cornerRadiusPx
                 setColor(Color.BLACK)
                 setStroke(dpToPx(1), Color.parseColor("#242426"))
             }
             capsuleContainer.clipToOutline = true
             capsuleContainer.elevation = dpToPx(8).toFloat()
+            capsuleContainer.invalidateOutline()
 
             ivCapsuleCustomBg.visibility = View.GONE
             viewCapsuleBgScrim.visibility = View.GONE
@@ -1108,584 +1130,4 @@ class OverlayService : Service(), IslandBus.Listener {
                 for (y in 0 until scaled.height) {
                     val pixel = scaled.getPixel(x, y)
                     if (Color.alpha(pixel) < 200) continue
-                    Color.colorToHSV(pixel, hsv)
-                    val sat = hsv[1]
-                    val brightness = hsv[2]
-                    if (brightness in 0.28f..0.96f && sat > 0.28f) {
-                        val score = sat * brightness
-                        if (score > bestScore) {
-                            bestScore = score
-                            bestColor = pixel
-                        }
-                    }
-                }
-            }
-            bestColor
-        } catch (_: Exception) {
-            defaultGreen
-        }
-    }
-
-    private fun lightenColor(color: Int): Int {
-        val hsv = FloatArray(3)
-        Color.colorToHSV(color, hsv)
-        hsv[1] = (hsv[1] * 0.72f).coerceIn(0f, 1f)
-        hsv[2] = (hsv[2] * 1.25f).coerceIn(0f, 1f)
-        return Color.HSVToColor(hsv)
-    }
-
-    private fun applyAdaptiveMediaColors(accentColor: Int) {
-        eqBar1.setBackgroundColor(accentColor)
-        eqBar2.setBackgroundColor(lightenColor(accentColor))
-        eqBar3.setBackgroundColor(accentColor)
-        seekBarMedia.progressTintList = ColorStateList.valueOf(accentColor)
-        seekBarMedia.thumbTintList = ColorStateList.valueOf(accentColor)
-    }
-
-    private fun computeCurrentPositionMs(media: MediaPayload): Long {
-        if (!media.isPlaying || media.playbackUpdateTimeMs <= 0L) {
-            return media.positionMs.coerceIn(0L, media.durationMs)
-        }
-        val elapsed = (SystemClock.elapsedRealtime() - media.playbackUpdateTimeMs).coerceAtLeast(0L)
-        val estimated = media.positionMs + (elapsed * media.playbackSpeed).toLong()
-        return estimated.coerceIn(0L, media.durationMs)
-    }
-
-    private fun formatTimeMs(ms: Long): String {
-        val totalSec = (ms / 1000L).coerceAtLeast(0L)
-        val mins = totalSec / 60L
-        val secs = totalSec % 60L
-        return String.format("%d:%02d", mins, secs)
-    }
-
-    private fun applyCircleCrop(view: View) {
-        view.outlineProvider = object : ViewOutlineProvider() {
-            override fun getOutline(v: View, outline: Outline) {
-                outline.setOval(0, 0, v.width, v.height)
-            }
-        }
-        view.clipToOutline = true
-    }
-
-    private fun createVinylHoleDrawable(strokeDp: Int): GradientDrawable {
-        return GradientDrawable().apply {
-            shape = GradientDrawable.OVAL
-            setColor(Color.BLACK)
-            setStroke(dpToPx(strokeDp), Color.parseColor("#88FFFFFF"))
-        }
-    }
-
-    private fun createPillDrawable(fillHex: String, strokeHex: String): GradientDrawable {
-        return GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            cornerRadius = dpToPx(18).toFloat()
-            setColor(Color.parseColor(fillHex))
-            setStroke(1, Color.parseColor(strokeHex))
-        }
-    }
-
-    private fun createBoltDrawable(): Drawable {
-        return object : Drawable() {
-            private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.parseColor("#30D158")
-                style = Paint.Style.FILL
-            }
-            private val path = Path()
-
-            override fun draw(canvas: Canvas) {
-                val w = bounds.width().toFloat()
-                val h = bounds.height().toFloat()
-                path.reset()
-                path.moveTo(w * 0.58f, h * 0.05f)
-                path.lineTo(w * 0.18f, h * 0.55f)
-                path.lineTo(w * 0.48f, h * 0.55f)
-                path.lineTo(w * 0.38f, h * 0.95f)
-                path.lineTo(w * 0.82f, h * 0.43f)
-                path.lineTo(w * 0.52f, h * 0.43f)
-                path.close()
-                canvas.drawPath(path, paint)
-            }
-
-            override fun setAlpha(alpha: Int) {
-                paint.alpha = alpha
-            }
-
-            override fun setColorFilter(colorFilter: ColorFilter?) {
-                paint.colorFilter = colorFilter
-            }
-
-            @Suppress("DEPRECATION")
-            override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
-        }
-    }
-
-    private fun syncVinylSpin(isPlaying: Boolean) {
-        handler.removeCallbacks(vinylRunnable)
-        if (isPlaying && !showingChargingPopup) {
-            handler.post(vinylRunnable)
-        }
-    }
-
-    private fun showChargingPopup(level: Int, isFast: Boolean, isFull: Boolean) {
-        if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) return
-
-        handler.removeCallbacks(autoHideChargingRunnable)
-        handler.removeCallbacks(autoCollapseRunnable)
-        handler.removeCallbacks(eqRunnable)
-        handler.removeCallbacks(vinylRunnable)
-        handler.removeCallbacks(mediaProgressRunnable)
-        handler.removeCallbacks(liveTickRunnable)
-        hideInlineReply()
-
-        showingChargingPopup = true
-        isExpanded = false
-
-        applyCustomAppearance(isCurrentlyIdle = false)
-        updateChargingViews(level, isFast, isFull)
-
-        layoutCompact.visibility = View.GONE
-        layoutExpanded.visibility = View.GONE
-        layoutCharging.visibility = View.VISIBLE
-        layoutCharging.alpha = 0f
-        layoutCharging.animate().alpha(1f).setDuration(200L).start()
-
-        capsuleContainer.layoutParams.height = dpToPx(32)
-        animateCapsuleWidth(dpToPx(264), bounce = true)
-
-        handler.postDelayed(autoHideChargingRunnable, 3600L)
-    }
-
-    private fun updateChargingViews(level: Int, isFast: Boolean, isFull: Boolean) {
-        tvChargingLabel.text = when {
-            isFull -> "Daya Penuh"
-            isFast -> "Fast Charging"
-            else -> "Mengisi Daya"
-        }
-        tvChargingPercent.text = "$level%"
-
-        val maxFillPx = dpToPx(21)
-        val fillPx = ((maxFillPx * level) / 100f).toInt().coerceAtLeast(dpToPx(3))
-        viewBatteryFill.layoutParams.width = fillPx
-        viewBatteryFill.requestLayout()
-    }
-
-    private fun hideChargingPopup() {
-        handler.removeCallbacks(autoHideChargingRunnable)
-        if (!showingChargingPopup) return
-
-        showingChargingPopup = false
-        layoutCharging.visibility = View.GONE
-        layoutCompact.visibility = View.VISIBLE
-        capsuleContainer.layoutParams.height = dpToPx(30)
-        updateCompactState(animate = true)
-    }
-
-    private fun attachToWindow() {
-        if (::rootView.isInitialized && rootView.isAttachedToWindow) {
-            try {
-                windowManager.removeView(rootView)
-            } catch (_: Exception) {
-            }
-        }
-
-        val accService = IslandAccessibilityService.instance
-        val targetContext: Context = accService ?: this
-        windowManager = targetContext.getSystemService(Context.WINDOW_SERVICE) as WindowManager
-
-        val overlayType = if (accService != null) {
-            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
-        } else {
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-        }
-
-        params = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            overlayType,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-            PixelFormat.TRANSLUCENT
-        ).apply {
-            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                layoutInDisplayCutoutMode =
-                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
-            }
-        }
-
-        applyCalibration()
-        try {
-            windowManager.addView(rootView, params)
-            updateOrientationVisibility(resources.configuration.orientation)
-        } catch (_: Exception) {
-        }
-    }
-
-    private fun updateOrientationVisibility(orientation: Int) {
-        if (!::rootView.isInitialized) return
-        if (orientation == Configuration.ORIENTATION_LANDSCAPE) {
-            handler.removeCallbacks(autoCollapseRunnable)
-            handler.removeCallbacks(autoHideChargingRunnable)
-            handler.removeCallbacks(mediaProgressRunnable)
-            handler.removeCallbacks(liveTickRunnable)
-            hideInlineReply()
-            showingChargingPopup = false
-            if (isExpanded) {
-                isExpanded = false
-                layoutExpanded.visibility = View.GONE
-                layoutCharging.visibility = View.GONE
-                layoutCompact.visibility = View.VISIBLE
-                capsuleContainer.layoutParams.height = dpToPx(30)
-            }
-            rootView.visibility = View.GONE
-        } else {
-            rootView.visibility = View.VISIBLE
-            if (!isExpanded && !showingChargingPopup) {
-                updateCompactState(animate = false)
-            }
-        }
-    }
-
-    private fun animateCapsuleWidth(targetWidthPx: Int, bounce: Boolean) {
-        widthAnimator?.cancel()
-        val startWidth = capsuleContainer.width.takeIf { it > 0 } ?: capsuleContainer.layoutParams.width
-        widthAnimator = ValueAnimator.ofInt(startWidth, targetWidthPx).apply {
-            duration = if (bounce) 380L else 240L
-            interpolator = if (bounce) OvershootInterpolator(1.06f) else DecelerateInterpolator()
-            addUpdateListener { anim ->
-                capsuleContainer.layoutParams.width = anim.animatedValue as Int
-                capsuleContainer.requestLayout()
-            }
-            start()
-        }
-    }
-
-    private fun applyCalibration() {
-        val prefs = getSharedPreferences("island_prefs", Context.MODE_PRIVATE)
-        val posY = prefs.getInt("pos_y", 10)
-        val posX = prefs.getInt("pos_x", 0)
-
-        params.y = posY
-        params.x = posX
-        if (!isExpanded && !showingChargingPopup) {
-            updateCompactState(animate = false)
-        }
-        if (rootView.isAttachedToWindow) {
-            windowManager.updateViewLayout(rootView, params)
-        }
-    }
-
-    private fun expandCapsule() {
-        val items = getCarouselItems()
-        if (items.isEmpty()) return
-
-        isExpanded = true
-        showingChargingPopup = false
-        handler.removeCallbacks(autoHideChargingRunnable)
-        handler.removeCallbacks(eqRunnable)
-
-        applyCustomAppearance(isCurrentlyIdle = false)
-
-        val screenWidth = resources.displayMetrics.widthPixels
-        val targetW = (screenWidth * 0.92).toInt()
-
-        layoutCompact.visibility = View.GONE
-        layoutCharging.visibility = View.GONE
-        layoutExpanded.visibility = View.VISIBLE
-
-        capsuleContainer.layoutParams.height = ViewGroup.LayoutParams.WRAP_CONTENT
-        animateCapsuleWidth(targetW, bounce = true)
-        renderCarouselPage(slideDir = 0)
-    }
-
-    private fun collapseCapsule() {
-        val items = getCarouselItems()
-        if (isExpanded && items.getOrNull(currentPageIndex) is CarouselItem.Media) {
-            ivCompactLeft.rotation = ivExpandedIcon.rotation
-        }
-        hideInlineReply()
-        handler.removeCallbacks(mediaProgressRunnable)
-        isExpanded = false
-        layoutExpanded.translationX = 0f
-        layoutExpanded.translationY = 0f
-        layoutExpanded.alpha = 1f
-        layoutExpanded.visibility = View.GONE
-        layoutCharging.visibility = View.GONE
-        layoutCompact.visibility = View.VISIBLE
-        capsuleContainer.layoutParams.height = dpToPx(30)
-        updateCompactState(animate = true)
-    }
-
-    private fun updateCompactState(animate: Boolean) {
-        if (showingChargingPopup) return
-
-        val prefs = getSharedPreferences("island_prefs", Context.MODE_PRIVATE)
-        val activeWidthDp = prefs.getInt("width_dp", 146)
-        val idleWidthDp = prefs.getInt("idle_width_dp", 38)
-        val media = IslandBus.currentMedia
-        val latestNotif = IslandBus.notifQueue.firstOrNull()
-        val live = IslandBus.currentLiveActivity
-
-        handler.removeCallbacks(liveTickRunnable)
-
-        if (live != null && (live.type == LiveActivityType.ACTIVE_CALL || live.type == LiveActivityType.INCOMING_CALL)) {
-            applyCustomAppearance(isCurrentlyIdle = false)
-            vinylCompactContainer.visibility = View.VISIBLE
-            ivCompactLeft.rotation = 0f
-            viewCompactVinylHole.visibility = View.GONE
-            tvCompactBadge.visibility = View.GONE
-            layoutEqualizer.visibility = View.GONE
-
-            ivCompactLeft.setImageResource(android.R.drawable.ic_menu_call)
-            ivCompactLeft.imageTintList = ColorStateList.valueOf(Color.parseColor("#30D158"))
-
-            tvCompactLive.visibility = View.VISIBLE
-            tvCompactLive.text = formatLiveCompactText(live)
-            handler.removeCallbacks(eqRunnable)
-            syncVinylSpin(false)
-            handler.post(liveTickRunnable)
-
-            val targetW = dpToPx(activeWidthDp)
-            if (animate) {
-                animateCapsuleWidth(targetW, bounce = true)
-            } else {
-                capsuleContainer.layoutParams.width = targetW
-                capsuleContainer.requestLayout()
-            }
-        } else if (latestNotif != null) {
-            applyCustomAppearance(isCurrentlyIdle = false)
-            ivCompactLeft.imageTintList = null
-            vinylCompactContainer.visibility = View.VISIBLE
-            ivCompactLeft.rotation = 0f
-            viewCompactVinylHole.visibility = View.GONE
-
-            val compactIcon = latestNotif.avatarIcon ?: latestNotif.appIcon
-            if (compactIcon != null) {
-                ivCompactLeft.setImageDrawable(compactIcon)
-            } else {
-                ivCompactLeft.setImageResource(R.drawable.ic_notif)
-            }
-
-            layoutEqualizer.visibility = View.GONE
-            tvCompactLive.visibility = View.GONE
-            tvCompactBadge.visibility = View.VISIBLE
-            tvCompactBadge.text = IslandBus.notifQueue.size.toString()
-
-            handler.removeCallbacks(eqRunnable)
-            syncVinylSpin(false)
-
-            val targetW = dpToPx(activeWidthDp)
-            if (animate) {
-                animateCapsuleWidth(targetW, bounce = true)
-            } else {
-                capsuleContainer.layoutParams.width = targetW
-                capsuleContainer.requestLayout()
-            }
-        } else if (live != null) {
-            applyCustomAppearance(isCurrentlyIdle = false)
-            ivCompactLeft.imageTintList = null
-            vinylCompactContainer.visibility = View.VISIBLE
-            ivCompactLeft.rotation = 0f
-            viewCompactVinylHole.visibility = View.GONE
-            tvCompactBadge.visibility = View.GONE
-            layoutEqualizer.visibility = View.GONE
-
-            val mainIcon = live.avatarIcon ?: live.icon
-            if (mainIcon != null) {
-                ivCompactLeft.setImageDrawable(mainIcon)
-            } else {
-                ivCompactLeft.setImageResource(R.drawable.ic_notif)
-            }
-
-            tvCompactLive.visibility = View.VISIBLE
-            tvCompactLive.text = formatLiveCompactText(live)
-            handler.removeCallbacks(eqRunnable)
-            syncVinylSpin(false)
-            handler.post(liveTickRunnable)
-
-            val targetW = dpToPx(activeWidthDp)
-            if (animate) {
-                animateCapsuleWidth(targetW, bounce = true)
-            } else {
-                capsuleContainer.layoutParams.width = targetW
-                capsuleContainer.requestLayout()
-            }
-        } else if (media != null) {
-            applyCustomAppearance(isCurrentlyIdle = false)
-            ivCompactLeft.imageTintList = null
-            vinylCompactContainer.visibility = View.VISIBLE
-            tvCompactBadge.visibility = View.GONE
-            tvCompactLive.visibility = View.GONE
-            applyAdaptiveMediaColors(extractDominantColor(media.albumArt))
-
-            if (media.albumArt != null) {
-                ivCompactLeft.setImageBitmap(media.albumArt)
-                viewCompactVinylHole.visibility = View.VISIBLE
-            } else {
-                ivCompactLeft.rotation = 0f
-                viewCompactVinylHole.visibility = View.GONE
-                ivCompactLeft.setImageResource(R.drawable.ic_music)
-            }
-
-            layoutEqualizer.visibility = View.VISIBLE
-            handler.removeCallbacks(eqRunnable)
-            if (media.isPlaying) {
-                handler.post(eqRunnable)
-            }
-            syncVinylSpin(media.isPlaying)
-
-            val targetW = dpToPx(activeWidthDp)
-            if (animate) {
-                animateCapsuleWidth(targetW, bounce = true)
-            } else {
-                capsuleContainer.layoutParams.width = targetW
-                capsuleContainer.requestLayout()
-            }
-        } else {
-            applyCustomAppearance(isCurrentlyIdle = true)
-            ivCompactLeft.imageTintList = null
-            vinylCompactContainer.visibility = View.GONE
-            viewCompactVinylHole.visibility = View.GONE
-            layoutEqualizer.visibility = View.GONE
-            tvCompactBadge.visibility = View.GONE
-            tvCompactLive.visibility = View.GONE
-            handler.removeCallbacks(eqRunnable)
-            syncVinylSpin(false)
-
-            val idleW = dpToPx(idleWidthDp)
-            if (animate) {
-                animateCapsuleWidth(idleW, bounce = false)
-            } else {
-                capsuleContainer.layoutParams.width = idleW
-                capsuleContainer.requestLayout()
-            }
-        }
-    }
-
-    override fun onNewNotification(payload: NotifPayload) {
-        handler.post {
-            if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) return@post
-
-            handler.removeCallbacks(autoCollapseRunnable)
-            handler.removeCallbacks(autoHideChargingRunnable)
-            showingChargingPopup = false
-            currentPageIndex = 0
-            expandCapsule()
-            handler.postDelayed(autoCollapseRunnable, 5000L)
-        }
-    }
-
-    override fun onNotificationQueueChanged() {
-        handler.post {
-            if (isExpanded) {
-                val items = getCarouselItems()
-                if (items.isEmpty()) {
-                    collapseCapsule()
-                } else {
-                    currentPageIndex = currentPageIndex.coerceIn(0, items.lastIndex)
-                    renderCarouselPage(slideDir = 0)
-                }
-            } else if (!showingChargingPopup) {
-                updateCompactState(animate = true)
-            }
-        }
-    }
-
-    override fun onMediaUpdated(payload: MediaPayload?) {
-        handler.post {
-            if (showingChargingPopup) return@post
-
-            if (isExpanded) {
-                val items = getCarouselItems()
-                if (items.isEmpty()) {
-                    collapseCapsule()
-                } else {
-                    currentPageIndex = currentPageIndex.coerceIn(0, items.lastIndex)
-                    if (items[currentPageIndex] is CarouselItem.Media) {
-                        renderCarouselPage(slideDir = 0)
-                    } else {
-                        renderPageDots(items.size, currentPageIndex)
-                    }
-                }
-            } else {
-                updateCompactState(animate = true)
-            }
-        }
-    }
-
-    override fun onLiveActivityUpdated(payload: LiveActivityPayload?) {
-        handler.post {
-            if (showingChargingPopup) return@post
-
-            if (payload != null &&
-                (payload.type == LiveActivityType.TIMER || payload.type == LiveActivityType.ACTIVE_CALL)
-            ) {
-                handler.removeCallbacks(liveTickRunnable)
-                handler.post(liveTickRunnable)
-            }
-
-            if (payload != null && payload.autoExpandOnArrive &&
-                resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE
-            ) {
-                val items = getCarouselItems()
-                val liveIdx = items.indexOfFirst {
-                    it is CarouselItem.Live && it.payload.sourceKey == payload.sourceKey
-                }
-                if (liveIdx >= 0) {
-                    currentPageIndex = liveIdx
-                    expandCapsule()
-                    return@post
-                }
-            }
-
-            if (isExpanded) {
-                val items = getCarouselItems()
-                if (items.isEmpty()) {
-                    collapseCapsule()
-                } else {
-                    currentPageIndex = currentPageIndex.coerceIn(0, items.lastIndex)
-                    if (items[currentPageIndex] is CarouselItem.Live) {
-                        renderCarouselPage(slideDir = 0)
-                    } else {
-                        renderPageDots(items.size, currentPageIndex)
-                    }
-                }
-            } else {
-                updateCompactState(animate = true)
-            }
-        }
-    }
-
-    override fun onCalibrationChanged() {
-        handler.post {
-            applyCalibration()
-            capsuleContainer.requestLayout()
-        }
-    }
-
-    override fun onOverlayLayerChanged() {
-        handler.post {
-            attachToWindow()
-        }
-    }
-
-    override fun onCustomAppearanceChanged() {
-        handler.post {
-            loadCustomBitmapsFromStorage()
-            if (isExpanded) {
-                applyCustomAppearance(isCurrentlyIdle = false)
-            } else if (!showingChargingPopup) {
-                updateCompactState(animate = false)
-            }
-        }
-    }
-
-    private fun dpToPx(dp: Int): Int {
-        return TypedValue.applyDimension(
-            TypedValue.COMPLEX_UNIT_DIP,
-            dp.toFloat(),
-            resources.displayMetrics
-        ).toInt()
-    }
-}
+                    Color.colorToHSV(pixel,

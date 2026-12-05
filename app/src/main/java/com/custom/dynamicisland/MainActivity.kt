@@ -85,6 +85,14 @@ class MainActivity : AppCompatActivity() {
         val btnPickCustomBg: Button = findViewById(R.id.btnPickCustomBg)
         val btnPickCustomShape: Button = findViewById(R.id.btnPickCustomShape)
 
+        val tvShapeScale: TextView = findViewById(R.id.tvShapeScale)
+        val seekShapeScale: SeekBar = findViewById(R.id.seekShapeScale)
+        val tvShapeOffsetX: TextView = findViewById(R.id.tvShapeOffsetX)
+        val seekShapeOffsetX: SeekBar = findViewById(R.id.seekShapeOffsetX)
+        val tvShapeOffsetY: TextView = findViewById(R.id.tvShapeOffsetY)
+        val seekShapeOffsetY: SeekBar = findViewById(R.id.seekShapeOffsetY)
+        val btnResetShape: Button = findViewById(R.id.btnResetShape)
+
         val tvPosY: TextView = findViewById(R.id.tvPosY)
         val seekPosY: SeekBar = findViewById(R.id.seekPosY)
         val tvPosX: TextView = findViewById(R.id.tvPosX)
@@ -93,6 +101,7 @@ class MainActivity : AppCompatActivity() {
         val seekIdleWidth: SeekBar = findViewById(R.id.seekIdleWidth)
         val tvWidth: TextView = findViewById(R.id.tvWidth)
         val seekWidth: SeekBar = findViewById(R.id.seekWidth)
+        val btnResetCalibration: Button = findViewById(R.id.btnResetCalibration)
 
         val btnTestNotif: Button = findViewById(R.id.btnTestNotif)
         val btnTestMusic: Button = findViewById(R.id.btnTestMusic)
@@ -127,7 +136,6 @@ class MainActivity : AppCompatActivity() {
             Toast.makeText(this, "Dynamic Island dijalankan", Toast.LENGTH_SHORT).show()
         }
 
-        // Inisialisasi pilihan mode kustom
         when (prefs.getString("custom_visual_mode", "default")) {
             "background" -> rbModeCustomBg.isChecked = true
             "shape" -> rbModeCustomShape.isChecked = true
@@ -173,6 +181,65 @@ class MainActivity : AppCompatActivity() {
 
         btnPickCustomShape.setOnClickListener {
             pickShapeLauncher.launch("image/*")
+        }
+
+        // Scale & Posisi Custom Shape (50% - 160%, X: -80..80 dp, Y: -60..60 dp)
+        val savedScale = prefs.getInt("shape_scale_pct", 100).coerceIn(50, 160)
+        seekShapeScale.progress = savedScale - 50
+        tvShapeScale.text = "Scale Custom Shape: $savedScale%"
+        seekShapeScale.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                val realScale = 50 + progress
+                tvShapeScale.text = "Scale Custom Shape: $realScale%"
+                prefs.edit().putInt("shape_scale_pct", realScale).apply()
+                IslandBus.listener?.onCustomAppearanceChanged()
+            }
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+        })
+
+        val savedShapeX = prefs.getInt("shape_offset_x", 0).coerceIn(-80, 80)
+        seekShapeOffsetX.progress = savedShapeX + 80
+        tvShapeOffsetX.text = "Posisi X Shape: $savedShapeX dp"
+        seekShapeOffsetX.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                val realX = progress - 80
+                tvShapeOffsetX.text = "Posisi X Shape: $realX dp"
+                prefs.edit().putInt("shape_offset_x", realX).apply()
+                IslandBus.listener?.onCustomAppearanceChanged()
+            }
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+        })
+
+        val savedShapeY = prefs.getInt("shape_offset_y", 0).coerceIn(-60, 60)
+        seekShapeOffsetY.progress = savedShapeY + 60
+        tvShapeOffsetY.text = "Posisi Y Shape: $savedShapeY dp"
+        seekShapeOffsetY.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                val realY = progress - 60
+                tvShapeOffsetY.text = "Posisi Y Shape: $realY dp"
+                prefs.edit().putInt("shape_offset_y", realY).apply()
+                IslandBus.listener?.onCustomAppearanceChanged()
+            }
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+        })
+
+        btnResetShape.setOnClickListener {
+            prefs.edit()
+                .putInt("shape_scale_pct", 100)
+                .putInt("shape_offset_x", 0)
+                .putInt("shape_offset_y", 0)
+                .apply()
+            seekShapeScale.progress = 50
+            seekShapeOffsetX.progress = 80
+            seekShapeOffsetY.progress = 60
+            tvShapeScale.text = "Scale Custom Shape: 100%"
+            tvShapeOffsetX.text = "Posisi X Shape: 0 dp"
+            tvShapeOffsetY.text = "Posisi Y Shape: 0 dp"
+            IslandBus.listener?.onCustomAppearanceChanged()
+            Toast.makeText(this, "Scale & posisi shape direset", Toast.LENGTH_SHORT).show()
         }
 
         // Kalibrasi Posisi Y
@@ -233,6 +300,25 @@ class MainActivity : AppCompatActivity() {
             override fun onStartTrackingTouch(seekBar: SeekBar?) {}
             override fun onStopTrackingTouch(seekBar: SeekBar?) {}
         })
+
+        btnResetCalibration.setOnClickListener {
+            prefs.edit()
+                .putInt("pos_y", 10)
+                .putInt("pos_x", 0)
+                .putInt("idle_width_dp", 38)
+                .putInt("width_dp", 146)
+                .apply()
+            seekPosY.progress = 10
+            seekPosX.progress = 100
+            seekIdleWidth.progress = 0
+            seekWidth.progress = 46
+            tvPosY.text = "Posisi Atas (Y): 10 px"
+            tvPosX.text = "Geser Kiri / Kanan (X): 0 px"
+            tvIdleWidth.text = "Lebar Mode Idle (Diam): 38 dp"
+            tvWidth.text = "Lebar Kapsul Aktif: 146 dp"
+            IslandBus.listener?.onCalibrationChanged()
+            Toast.makeText(this, "Kalibrasi posisi & lebar direset", Toast.LENGTH_SHORT).show()
+        }
 
         btnTestNotif.setOnClickListener {
             IslandBus.postNotification(
