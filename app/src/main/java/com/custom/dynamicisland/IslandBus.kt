@@ -61,6 +61,7 @@ object IslandBus {
         fun onLiveActivityUpdated(payload: LiveActivityPayload?)
         fun onCalibrationChanged()
         fun onOverlayLayerChanged()
+        fun onCustomAppearanceChanged()
     }
 
     private const val MAX_NOTIFICATIONS = 5
