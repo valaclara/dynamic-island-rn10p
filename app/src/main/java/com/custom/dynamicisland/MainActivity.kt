@@ -40,7 +40,7 @@ class MainActivity : AppCompatActivity() {
                 prefs.edit().putString("custom_visual_mode", "background").apply()
                 rbModeCustomBg.isChecked = true
                 updateCustomStatusText()
-                IslandBus.onCustomAppearanceChanged()
+                IslandBus.listener?.onCustomAppearanceChanged()
                 Toast.makeText(this, "Custom Background diterapkan", Toast.LENGTH_SHORT).show()
             } else {
                 Toast.makeText(this, "Gagal memuat gambar", Toast.LENGTH_SHORT).show()
@@ -58,7 +58,7 @@ class MainActivity : AppCompatActivity() {
                 prefs.edit().putString("custom_visual_mode", "shape").apply()
                 rbModeCustomShape.isChecked = true
                 updateCustomStatusText()
-                IslandBus.onCustomAppearanceChanged()
+                IslandBus.listener?.onCustomAppearanceChanged()
                 Toast.makeText(this, "Custom Shape (Mode Idle) diterapkan", Toast.LENGTH_SHORT).show()
             } else {
                 Toast.makeText(this, "Gagal memuat gambar PNG", Toast.LENGTH_SHORT).show()
@@ -140,7 +140,7 @@ class MainActivity : AppCompatActivity() {
                 R.id.rbModeDefault -> {
                     prefs.edit().putString("custom_visual_mode", "default").apply()
                     updateCustomStatusText()
-                    IslandBus.onCustomAppearanceChanged()
+                    IslandBus.listener?.onCustomAppearanceChanged()
                 }
                 R.id.rbModeCustomBg -> {
                     val bgFile = File(filesDir, "custom_island_bg.png")
@@ -150,7 +150,7 @@ class MainActivity : AppCompatActivity() {
                     } else {
                         prefs.edit().putString("custom_visual_mode", "background").apply()
                         updateCustomStatusText()
-                        IslandBus.onCustomAppearanceChanged()
+                        IslandBus.listener?.onCustomAppearanceChanged()
                     }
                 }
                 R.id.rbModeCustomShape -> {
@@ -161,7 +161,7 @@ class MainActivity : AppCompatActivity() {
                     } else {
                         prefs.edit().putString("custom_visual_mode", "shape").apply()
                         updateCustomStatusText()
-                        IslandBus.onCustomAppearanceChanged()
+                        IslandBus.listener?.onCustomAppearanceChanged()
                     }
                 }
             }
@@ -183,7 +183,7 @@ class MainActivity : AppCompatActivity() {
             override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
                 tvPosY.text = "Posisi Atas (Y): $progress px"
                 prefs.edit().putInt("pos_y", progress).apply()
-                IslandBus.onCalibrationChanged()
+                IslandBus.listener?.onCalibrationChanged()
             }
             override fun onStartTrackingTouch(seekBar: SeekBar?) {}
             override fun onStopTrackingTouch(seekBar: SeekBar?) {}
@@ -198,7 +198,7 @@ class MainActivity : AppCompatActivity() {
                 val realX = progress - 100
                 tvPosX.text = "Geser Kiri / Kanan (X): $realX px"
                 prefs.edit().putInt("pos_x", realX).apply()
-                IslandBus.onCalibrationChanged()
+                IslandBus.listener?.onCalibrationChanged()
             }
             override fun onStartTrackingTouch(seekBar: SeekBar?) {}
             override fun onStopTrackingTouch(seekBar: SeekBar?) {}
@@ -213,7 +213,7 @@ class MainActivity : AppCompatActivity() {
                 val realIdleW = 38 + progress
                 tvIdleWidth.text = "Lebar Mode Idle (Diam): $realIdleW dp"
                 prefs.edit().putInt("idle_width_dp", realIdleW).apply()
-                IslandBus.onCalibrationChanged()
+                IslandBus.listener?.onCalibrationChanged()
             }
             override fun onStartTrackingTouch(seekBar: SeekBar?) {}
             override fun onStopTrackingTouch(seekBar: SeekBar?) {}
@@ -228,7 +228,7 @@ class MainActivity : AppCompatActivity() {
                 val realW = 100 + progress
                 tvWidth.text = "Lebar Kapsul Aktif: $realW dp"
                 prefs.edit().putInt("width_dp", realW).apply()
-                IslandBus.onCalibrationChanged()
+                IslandBus.listener?.onCalibrationChanged()
             }
             override fun onStartTrackingTouch(seekBar: SeekBar?) {}
             override fun onStopTrackingTouch(seekBar: SeekBar?) {}
