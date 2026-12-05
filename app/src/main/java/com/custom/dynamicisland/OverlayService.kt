@@ -552,7 +552,21 @@ class OverlayService : Service(), IslandBus.Listener {
         if (useCustomShape) {
             capsuleContainer.background = null
             capsuleContainer.clipToOutline = false
+            capsuleContainer.clipChildren = false
+            capsuleContainer.clipToPadding = false
+            (rootView as? ViewGroup)?.clipChildren = false
+            (rootView as? ViewGroup)?.clipToPadding = false
             capsuleContainer.elevation = 0f
+
+            // Beri ruang vertikal lebih lega (56dp) dan izinkan gambar melampaui batas kapsul tanpa terpotong
+            capsuleContainer.layoutParams.height = dpToPx(56)
+            ivIdleCustomShape.layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                Gravity.CENTER
+            )
+            ivIdleCustomShape.adjustViewBounds = true
+            ivIdleCustomShape.scaleType = ImageView.ScaleType.FIT_CENTER
 
             ivCapsuleCustomBg.visibility = View.GONE
             viewCapsuleBgScrim.visibility = View.GONE
